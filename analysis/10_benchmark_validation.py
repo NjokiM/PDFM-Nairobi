@@ -54,6 +54,8 @@ FCST_START, FCST_END = "2022-07", "2024-07"
 N_HIST_STEPS_TRAIN = 3          # steps of ground truth used to fit the corrector
 N_FORECAST = 24
 SEED = 20221202
+CACHE = OUT / "_cache"
+CACHE.mkdir(parents=True, exist_ok=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -133,19 +135,52 @@ def apply_error_corrector(model, emb: pd.DataFrame, timesfm_fc: pd.DataFrame,
     return pd.DataFrame(cols).T
 
 
-def arima_baseline(history: pd.DataFrame, steps: int) -> pd.DataFrame:
-    """ARIMA(1,1,1) baseline -- the paper's fully-supervised comparator."""
+def arima_baseline(history: pd.DataFrame, steps: int,
+                   tag: str = "bench") -> pd.DataFrame:
+    """ARIMA(1,1,1) baseline -- the paper's fully-supervised comparator.
+
+    Run in an ISOLATED child process: statsmodels/numpy and torch share Intel
+    OpenMP (libiomp5) on this host, and driving one OpenMP runtime from two
+    different threading models deadlocks at __kmp_hyper_barrier_gather.
+    """
+    import os
+    import subprocess
+    import sys
     from statsmodels.tsa.arima.model import ARIMA
-    rows = []
-    for place, row in history.iterrows():
-        y = row.values.astype(float)
-        try:
-            fit = ARIMA(y, order=(1, 1, 1)).fit(maxiter=60, method_kwargs={"warn_convergence": False})
-            f = fit.forecast(steps)
-        except Exception:
-            f = np.repeat(y[-1], steps)
-        rows.append(np.asarray(f, dtype=float))
-    return pd.DataFrame(rows, index=history.index)
+
+    cache_file = CACHE / f"arima_{tag}_{len(history)}_s{steps}.parquet"
+    if cache_file.exists():
+        print(f"    [cache] {cache_file.name}")
+        return pd.read_parquet(cache_file)
+
+    tmp_in = CACHE / f"_arima_in_{tag}_{len(history)}_s{steps}.parquet"
+    tmp_out = CACHE / f"_arima_out_{tag}_{len(history)}_s{steps}.parquet"
+    history.to_parquet(tmp_in)
+    worker = ROOT / "analysis" / "_arima_worker.py"
+    env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
+               OPENBLAS_NUM_THREADS="1")
+    proc = subprocess.run(
+        [sys.executable, str(worker), str(tmp_in), str(steps), str(tmp_out)],
+        env=env, cwd=str(ROOT))
+    if proc.returncode != 0 or not tmp_out.exists():
+        print("    (worker failed; serial in-process ARIMA)")
+        rows = []
+        for _, row in history.iterrows():
+            y = row.values.astype(float)
+            try:
+                fit = ARIMA(y, order=(1, 1, 1)).fit(maxiter=60)
+                f = fit.forecast(steps)
+            except Exception:
+                f = np.repeat(y[-1], steps)
+            rows.append(np.asarray(f, dtype=float))
+        out = pd.DataFrame(rows, index=history.index)
+    else:
+        out = pd.read_parquet(tmp_out)
+    for f in (tmp_in, tmp_out):
+        if f.exists():
+            f.unlink()
+    out.to_parquet(cache_file)
+    return out
 
 
 # --------------------------------------------------------------------------- #

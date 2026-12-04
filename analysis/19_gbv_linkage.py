@@ -235,8 +235,19 @@ def main() -> int:
     if "with_MH" in adj and "without_MH" in adj:
         delta_mae = round(adj["without_MH"]["cv_MAE"] - adj["with_MH"]["cv_MAE"], 5)
         delta_r2 = round(adj["with_MH"]["cv_R2"] - adj["without_MH"]["cv_R2"], 5)
-        log(f"\n  MH term improves CV MAE by {delta_mae:+.5f} "
-            f"and CV R2 by {delta_r2:+.5f}")
+        if delta_mae > 0 and delta_r2 > 0:
+            verdict = ("MH rate ADDS information beyond the covariate set "
+                       "(lower CV MAE and higher CV R2).")
+        elif delta_mae < 0 and delta_r2 < 0:
+            verdict = ("MH rate does NOT add information beyond the covariate "
+                       "set (CV MAE and CV R2 both worsen when it is included). "
+                       "Negative result, reported as such.")
+        else:
+            verdict = ("Mixed evidence: MH rate improves one metric and "
+                       "worsens the other. No clear contribution.")
+        log(f"\n  MH term changes CV MAE by {delta_mae:+.5f} "
+            f"(positive = improvement) and CV R2 by {delta_r2:+.5f}")
+        log(f"  VERDICT: {verdict}")
 
     rep = {
         "stage": "19_gbv_linkage",
@@ -252,9 +263,11 @@ def main() -> int:
         "covariate_adjusted_cv": adj,
         "mh_contribution_to_prediction": {
             "delta_cv_MAE": delta_mae, "delta_cv_R2": delta_r2,
-            "interpretation": "negative delta_MAE / positive delta_R2 means the "
-                              "county mental-health rate adds information beyond "
-                              "the full covariate set.",
+            "interpretation": verdict,
+            "sign_convention": "delta_cv_MAE = CV_MAE(without_MH) - CV_MAE(with_MH), "
+                               "so POSITIVE means the MH term improves accuracy. "
+                               "delta_cv_R2 = CV_R2(with_MH) - CV_R2(without_MH), "
+                               "so POSITIVE means the MH term improves fit.",
         },
         "caveats": [
             "County diagnosis rate is constant within a county, so the "

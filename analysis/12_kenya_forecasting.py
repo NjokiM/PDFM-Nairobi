@@ -36,6 +36,7 @@ Outputs (analysis/out/):
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import warnings
@@ -88,6 +89,11 @@ def build_timesfm():
                          "run: python -c \"from huggingface_hub import snapshot_download; "
                          "snapshot_download('google/timesfm-1.0-200m-pytorch', "
                          f"local_dir='{CKPT.parent}')\"")
+    import torch
+    # Pin torch to a fixed intra-op thread count. Leaving it to autodetect on a
+    # 4-core box while other frameworks are active has been a source of
+    # OpenMP barrier deadlocks.
+    torch.set_num_threads(max(1, min(4, (os.cpu_count() or 2))))
     return timesfm.TimesFm(
         hparams=timesfm.TimesFmHparams(context_len=512, horizon_len=128,
                                        per_core_batch_size=BATCH, backend="cpu"),
@@ -135,81 +141,122 @@ def timesfm_forecast(model, history: pd.DataFrame, steps: int,
 
 
 def fit_corrector(emb: pd.DataFrame, tfm: pd.DataFrame, truth: pd.DataFrame,
-                  n_steps: int):
-    import lightgbm as lgbm
-    blocks = []
-    for i in range(n_steps):
-        blk = emb.join(tfm.iloc[:, i].rename("forecast")).join(
-            truth.iloc[:, i].rename("label"))
-        blocks.append(blk.dropna())
-    data = pd.concat(blocks)
-    mdl = lgbm.LGBMRegressor(max_leaf_nodes=19, min_samples_leaf=5, learning_rate=0.05,
-                             n_estimators=400, feature_fraction=0.8, verbose=-1,
-                             random_state=SEED)
-    mdl.fit(data[FEATURES + ["forecast"]], data["label"])
-    return mdl, len(data)
+                  n_steps: int, tag: str | None = None):
+    """Fit + apply the PDFM error-corrector in an ISOLATED process.
 
+    LightGBM's OpenMP runtime (libomp) deadlocks against torch's (libiomp5)
+    inside a single process -- the OpenMP team barrier never completes and
+    the process hangs at 0% CPU. A child process gets a pristine runtime.
 
-def apply_corrector(mdl, emb: pd.DataFrame, tfm: pd.DataFrame, start: int, stop: int):
-    cols = {}
-    for i in range(start, stop):
-        x = emb.join(tfm.iloc[:, i].rename("forecast")).dropna()
-        if x.empty:
-            continue
-        cols[i] = pd.Series(mdl.predict(x[FEATURES + ["forecast"]]), index=x.index)
-    return pd.DataFrame(cols)
+    Returns (corrected_forecast_dataframe, n_training_rows).
+    """
+    import json
+    import os
+    import subprocess
+    import sys
 
+    cache_file = None
+    if tag:
+        cache_file = CACHE / f"corr_{tag}_s{n_steps}.parquet"
+        if cache_file.exists():
+            print(f"    [cache] {cache_file.name}", flush=True)
+            return pd.read_parquet(cache_file), None
 
-def _arima_one(args):
-    """Fit ARIMA(1,1,1) on one series and forecast. Parallel-worker safe."""
-    cid, y, steps = args
-    y = np.asarray(y, dtype=float)
-    try:
-        import warnings as _w
-        with _w.catch_warnings():
-            _w.simplefilter("ignore")
-            from statsmodels.tsa.arima.model import ARIMA
-            f = ARIMA(y, order=(1, 1, 1)).fit().forecast(steps)
-        f = np.asarray(f, dtype=float)
-    except Exception:
-        f = np.repeat(y[-1], steps)
-    f[f <= 0] = np.nan
-    return cid, f
+    spec = {
+        "emb_path": str(CACHE / f"_emb_{tag}.parquet"),
+        "tfm_path": str(CACHE / f"_tfm_{tag}.parquet"),
+        "truth_path": str(CACHE / f"_truth_{tag}.parquet"),
+        "train_steps": n_steps,
+        "steps": int(tfm.shape[1]),
+        "out_path": str(CACHE / f"_corr_out_{tag}.parquet"),
+    }
+    emb.to_parquet(spec["emb_path"])
+    tfm.to_parquet(spec["tfm_path"])
+    truth.to_parquet(spec["truth_path"])
+
+    worker = Path(__file__).resolve().parent / "_corrector_worker.py"
+    env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
+               OPENBLAS_NUM_THREADS="1")
+    print("    [worker] corrector in isolated process ...", flush=True)
+    # the spec must be on disk: it is the subprocess's argument
+    with open(CACHE / f"_spec_{tag}.json", "w") as fh:
+        json.dump(spec, fh)
+    proc = subprocess.run(
+        [sys.executable, str(worker), str(CACHE / f"_spec_{tag}.json")],
+        env=env, cwd=str(ROOT))
+    if proc.returncode != 0 or not Path(spec["out_path"]).exists():
+        raise RuntimeError("corrector worker failed")
+    out = pd.read_parquet(spec["out_path"])
+    if cache_file is not None:
+        out.to_parquet(cache_file)
+    for key in ("emb_path", "tfm_path", "truth_path", "out_path"):
+        f = Path(spec[key])
+        if f.exists():
+            f.unlink()
+    return out, None
 
 
 def arima_forecast(history: pd.DataFrame, steps: int,
                    tag: str | None = None) -> pd.DataFrame:
-    """ARIMA(1,1,1) baseline, fitted per cluster. Parallelised: this is by far
-    the slowest part of the pipeline (thousands of independent MLE fits).
+    """ARIMA(1,1,1) baseline, fitted per cluster.
 
-    Cached per (history, steps) so a killed run resumes cheaply.
+    Run in an ISOLATED child process (analysis/_arima_worker.py). In-process
+    joblib deadlocks torch: statsmodels/numpy and torch share Intel OpenMP
+    (libiomp5) on this host, and the OpenMP runtime is not safe to drive from
+    two different threading models in one process -- the run hangs at 0% CPU
+    inside __kmp_hyper_barrier_gather. A child process gives each framework
+    its own OpenMP runtime.
+
+    Cached to disk so a killed run resumes cheaply.
     """
     import os
+    import subprocess
+    import sys
+
     cache_file = None
     if tag:
         cache_file = CACHE / f"arima_{tag}_s{steps}.parquet"
         if cache_file.exists():
             print(f"    [cache] {cache_file.name}", flush=True)
             return pd.read_parquet(cache_file)
-    jobs = [(cid, row.to_numpy(dtype=float), steps) for cid, row in history.iterrows()]
-    workers = max(1, min(8, (os.cpu_count() or 2) - 1))
-    if workers > 1 and len(jobs) > 50:
-        try:
-            from joblib import Parallel, delayed
-            # threading backend, NOT loky: loky spawns worker PROCESSES and
-            # deadlocks under a detached/nohup wrapper (observed: parent at
-            # 0% CPU with no workers, run hung indefinitely).
-            res = Parallel(n_jobs=workers, backend="threading")(
-                delayed(_arima_one)(a) for a in jobs)
-        except Exception as e:
-            print(f"    (joblib unavailable: {e}; serial ARIMA)", flush=True)
-            res = [_arima_one(a) for a in jobs]
+
+    tmp_in = CACHE / f"_arima_in_{tag}_{steps}.parquet"
+    tmp_out = CACHE / f"_arima_out_{tag}_{steps}.parquet"
+    history.to_parquet(tmp_in)
+    worker = Path(__file__).resolve().parent / "_arima_worker.py"
+    env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
+               OPENBLAS_NUM_THREADS="1")
+    print(f"    [worker] ARIMA in isolated process ({len(history)} clusters) ...", flush=True)
+    proc = subprocess.run(
+        [sys.executable, str(worker), str(tmp_in), str(steps), str(tmp_out)],
+        env=env, cwd=str(ROOT))
+    if proc.returncode != 0 or not tmp_out.exists():
+        print("    (worker failed; falling back to in-process ARIMA)", flush=True)
+        res = [_arima_one_inline(row.to_numpy(dtype=float), steps)
+               for _, row in history.iterrows()]
+        out = pd.DataFrame(res, index=history.index)
     else:
-        res = [_arima_one(a) for a in jobs]
-    out = pd.DataFrame({cid: f for cid, f in res}).T
+        out = pd.read_parquet(tmp_out)
+    for f in (tmp_in, tmp_out):
+        if f.exists():
+            f.unlink()
     if cache_file is not None:
         out.to_parquet(cache_file)
     return out
+
+
+def _arima_one_inline(y, steps):
+    y = np.asarray(y, dtype=float)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            from statsmodels.tsa.arima.model import ARIMA
+            f = ARIMA(y, order=(1, 1, 1)).fit().forecast(steps)
+        f = np.asarray(f, dtype=float)
+    except Exception:
+        f = np.repeat(y[-1], steps)
+    f[f <= 0] = np.nan
+    return f
 
 
 # --------------------------------------------------------------------------- #
@@ -257,8 +304,11 @@ def main() -> int:
         # and the corrector is trained on a genuine (forecast -> truth) pair.
         hist_base = hist.iloc[:, :-bt["train_steps"]]
         tfm = timesfm_forecast(model, hist_base, steps, tag=f"bt{bt['name']}")
-        corr, n_train = fit_corrector(emb, tfm, hist.iloc[:, -bt["train_steps"]:], bt["train_steps"])
-        pdt = apply_corrector(corr, emb, tfm, bt["train_steps"], steps)
+        pdt, _ = fit_corrector(emb, tfm, hist.iloc[:, -bt["train_steps"]:],
+                               bt["train_steps"], tag=f"bt{bt['name']}")
+        # the worker labels columns by ABSOLUTE step; the model dict below
+        # indexes positionally from the first forecast step
+        pdt = pdt.reindex(columns=range(steps)).iloc[:, bt["train_steps"]:]
         ari = arima_forecast(hist, len(bt["fcst"]), tag=f"bt{bt['name']}")
         naive = pd.DataFrame({i: hist.iloc[:, -1] for i in range(len(bt["fcst"]))}).T
 
@@ -303,14 +353,18 @@ def main() -> int:
           f"from 2000-2020 history ...", flush=True)
     steps = FINAL_TRAIN_STEPS + len(FINAL_FCST_YEARS)
     tfm_f = timesfm_forecast(model, series.iloc[:, :-FINAL_TRAIN_STEPS], steps, tag="final")
-    corr, _ = fit_corrector(emb, tfm_f, series.iloc[:, -FINAL_TRAIN_STEPS:], FINAL_TRAIN_STEPS)
-    pdt_f = apply_corrector(corr, emb, tfm_f, FINAL_TRAIN_STEPS, steps)
+    pdt_f, _ = fit_corrector(emb, tfm_f, series.iloc[:, -FINAL_TRAIN_STEPS:],
+                             FINAL_TRAIN_STEPS, tag="final")
+    pdt_f = pdt_f.reindex(columns=range(steps)).iloc[:, FINAL_TRAIN_STEPS:]
 
     out = []
+    # pdt_f is ALREADY sliced to the forecast window (columns 0..len-1), so the
+    # guard is on `i`, not on the absolute column `FINAL_TRAIN_STEPS + i` (the
+    # old guard silently dropped 2028-2030).
     for i, yr in enumerate(FINAL_FCST_YEARS):
-        col = FINAL_TRAIN_STEPS + i
-        if col >= pdt_f.shape[1]:
+        if i >= pdt_f.shape[1]:
             continue
+        col = FINAL_TRAIN_STEPS + i
         df = pd.DataFrame({
             "cluster_id": pdt_f.index,
             "year": yr,
