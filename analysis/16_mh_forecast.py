@@ -70,6 +70,7 @@ def load_inputs():
     fc_path = OUT / "kenya_forecast_2021_2030.csv"
     mh_path = OUT / "kdhs_mh_county.csv"
     s2_path = DATA / "kegc8afl_clusters.csv"
+    nat_path = OUT / "mh_national.csv"
 
     for p in (surf_path, fc_path, mh_path, s2_path):
         if not p.exists():
@@ -78,25 +79,58 @@ def load_inputs():
     surf = pd.read_csv(surf_path)
     fcst = pd.read_csv(fc_path)
     mh = pd.read_csv(mh_path)
+    nat = pd.read_csv(nat_path) if nat_path.exists() else None
     s2 = pd.read_csv(s2_path)
     panel = pd.read_parquet(OUT / "kenya_population_annual.parquet")
     panel.columns = [int(c) if str(c).isdigit() else c for c in panel.columns]
-    log(f"surface {surf.shape} | forecast {fcst.shape} | mh {mh.shape} | s2 {s2.shape}")
-    return surf, fcst, mh, s2, panel
+    log(f"surface {surf.shape} | forecast {fcst.shape} | mh {mh.shape} | "
+        f"s2 {s2.shape} | national {None if nat is None else nat.shape}")
+    return surf, fcst, mh, s2, nat, panel
 
 
-def build_rates(surf: pd.DataFrame, mh: pd.DataFrame, lam: float):
-    """Return DataFrame indexed by s2_l12 with the two rate surfaces."""
+def build_rates(surf: pd.DataFrame, mh: pd.DataFrame, lam: float,
+                nat: pd.DataFrame | None = None):
+    """Return DataFrame indexed by s2_l12 with the two rate surfaces.
+
+    Treatment rates: KDHS suppresses the county-level percentage ('*', <25
+    cases) for most counties including Nairobi. Where suppressed we fall back
+    to the NATIONAL URBAN rate from mh_national.csv (women 27.8%, men 20.4%)
+    -- the closest published stratum to Nairobi -- and say so.
+    """
     nai = mh[mh["county_key"] == "nairobi_city"]
     if nai.empty:
         raise SystemExit("Nairobi City not found in kdhs_mh_county.csv")
     row = nai.iloc[0]
     w_rate = float(row["women_pct"]) / 100.0
     m_rate = float(row["men_pct"]) / 100.0
-    w_treat = float(row["women_treat_pct"]) / 100.0
-    m_treat = float(row["men_treat_pct"]) / 100.0
-    log(f"Nairobi City diagnosis rates: women {w_rate:.4f} (treat {w_treat:.2f}) "
-        f"men {m_rate:.4f} (treat {m_treat:.2f})")
+
+    # urban-national fallback for suppressed county treatment rates
+    urb_w = urb_m = None
+    if nat is not None:
+        grp = nat["group"].astype(str).str.strip().str.lower()
+        u = nat[(grp == "residence") &
+                (nat["characteristic"].astype(str).str.strip().str.lower() == "urban")]
+        if len(u):
+            urb_w = float(u.iloc[0]["women_treat_pct"]) / 100.0
+            urb_m = float(u.iloc[0]["men_treat_pct"]) / 100.0
+            log(f"urban-national treatment fallback: women {urb_w:.3f} "
+                f"men {urb_m:.3f} (from mh_national.csv residence/Urban)")
+
+    w_treat_raw = row["women_treat_pct"]
+    m_treat_raw = row["men_treat_pct"]
+    w_treat = (float(w_treat_raw) / 100.0 if pd.notna(w_treat_raw)
+               else (urb_w if urb_w is not None else np.nan))
+    m_treat = (float(m_treat_raw) / 100.0 if pd.notna(m_treat_raw)
+               else (urb_m if urb_m is not None else np.nan))
+    if np.isnan(w_treat) or np.isnan(m_treat):
+        raise SystemExit("no treatment-rate fallback available; aborting "
+                         "rather than publishing zeros")
+    w_src = ("county" if pd.notna(w_treat_raw) else "national-urban fallback "
+             "(county rate suppressed by DHS, <25 cases)")
+    m_src = ("county" if pd.notna(m_treat_raw) else "national-urban fallback "
+             "(county rate suppressed by DHS, <25 cases)")
+    log(f"Nairobi City diagnosis rates: women {w_rate:.4f} (treat {w_treat:.3f} [{w_src}]) "
+        f"men {m_rate:.4f} (treat {m_treat:.3f} [{m_src}])")
 
     d = surf[["s2_l12", "prevalence", "pop_2020", "lat", "lon"]].copy()
     d = d.set_index("s2_l12")
@@ -234,8 +268,8 @@ def summarise(d: pd.DataFrame, g: pd.DataFrame, lam: float, county: tuple):
 
 
 def main() -> int:
-    surf, fcst, mh, s2, panel = load_inputs()
-    d, county = build_rates(surf, mh, LAMBDA_DEFAULT)
+    surf, fcst, mh, s2, nat, panel = load_inputs()
+    d, county = build_rates(surf, mh, LAMBDA_DEFAULT, nat)
     g = build_population_forecast(d, fcst, s2, panel)
 
     # long output: cell x year x surface x sex

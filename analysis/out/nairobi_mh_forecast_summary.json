@@ -1,0 +1,245 @@
+{
+  "stage": "16_mh_forecast",
+  "target": "Nairobi mental-health burden 2021-2030",
+  "data_caveats": [
+    "No observed Kenya mental-health time series exists; this is a constructed forecast, not a fitted one.",
+    "KDHS 14.6C diagnosis rate is CROSS-SECTIONAL (2022) and counts only cases ever told by a health worker -> diagnostic access bias.",
+    "ipv_linked surface = KDHS 2022 physical IPV prevalence, a mental-health-LINKED indicator, NOT depression/anxiety.",
+    "diagnosis surface distributes the Nairobi City county rate within the city using the IPV surface as a spatial PROXY (lambda=0.5); this is an assumption, not a measurement."
+  ],
+  "county_rates": {
+    "women_pct": 3.0,
+    "men_pct": 4.4,
+    "women_treat_pct": 27.800000000000004,
+    "men_treat_pct": 20.4
+  },
+  "lambda": 0.5,
+  "n_cells": 430,
+  "sensitivity": {
+    "spearman_lambda_sensitivity_note": "spearman of diagnosis-surface ranking at the chosen lambda vs the full IPV surface (lambda=1)",
+    "pearson_dx_vs_ipv": 0.9904,
+    "lambda": 0.5
+  },
+  "by_year": [
+    {
+      "year": 2021,
+      "surface": "ipv_linked",
+      "population": 1067921.0,
+      "burden_women": 169476.0,
+      "burden_men": 169476.0,
+      "burden_total": 338951.0,
+      "treated_women": 47114.0,
+      "treated_men": 34573.0,
+      "treated_total": 81687.0
+    },
+    {
+      "year": 2021,
+      "surface": "diagnosis",
+      "population": 1067921.0,
+      "burden_women": 34575.0,
+      "burden_men": 50711.0,
+      "burden_total": 85286.0,
+      "treated_women": 9612.0,
+      "treated_men": 10345.0,
+      "treated_total": 19957.0
+    },
+    {
+      "year": 2022,
+      "surface": "ipv_linked",
+      "population": 1072846.0,
+      "burden_women": 170355.0,
+      "burden_men": 170355.0,
+      "burden_total": 340710.0,
+      "treated_women": 47359.0,
+      "treated_men": 34752.0,
+      "treated_total": 82111.0
+    },
+    {
+      "year": 2022,
+      "surface": "diagnosis",
+      "population": 1072846.0,
+      "burden_women": 34745.0,
+      "burden_men": 50959.0,
+      "burden_total": 85703.0,
+      "treated_women": 9659.0,
+      "treated_men": 10396.0,
+      "treated_total": 20055.0
+    },
+    {
+      "year": 2023,
+      "surface": "ipv_linked",
+      "population": 1084851.0,
+      "burden_women": 172283.0,
+      "burden_men": 172283.0,
+      "burden_total": 344565.0,
+      "treated_women": 47895.0,
+      "treated_men": 35146.0,
+      "treated_total": 83040.0
+    },
+    {
+      "year": 2023,
+      "surface": "diagnosis",
+      "population": 1084851.0,
+      "burden_women": 35136.0,
+      "burden_men": 51533.0,
+      "burden_total": 86668.0,
+      "treated_women": 9768.0,
+      "treated_men": 10513.0,
+      "treated_total": 20280.0
+    },
+    {
+      "year": 2024,
+      "surface": "ipv_linked",
+      "population": 1093106.0,
+      "burden_women": 173629.0,
+      "burden_men": 173629.0,
+      "burden_total": 347258.0,
+      "treated_women": 48269.0,
+      "treated_men": 35420.0,
+      "treated_total": 83689.0
+    },
+    {
+      "year": 2024,
+      "surface": "diagnosis",
+      "population": 1093106.0,
+      "burden_women": 35406.0,
+      "burden_men": 51929.0,
+      "burden_total": 87336.0,
+      "treated_women": 9843.0,
+      "treated_men": 10594.0,
+      "treated_total": 20437.0
+    },
+    {
+      "year": 2025,
+      "surface": "ipv_linked",
+      "population": 1100652.0,
+      "burden_women": 175029.0,
+      "burden_men": 175029.0,
+      "burden_total": 350058.0,
+      "treated_women": 48658.0,
+      "treated_men": 35706.0,
+      "treated_total": 84364.0
+    },
+    {
+      "year": 2025,
+      "surface": "diagnosis",
+      "population": 1100652.0,
+      "burden_women": 35673.0,
+      "burden_men": 52320.0,
+      "burden_total": 87993.0,
+      "treated_women": 9917.0,
+      "treated_men": 10673.0,
+      "treated_total": 20590.0
+    },
+    {
+      "year": 2026,
+      "surface": "ipv_linked",
+      "population": 1104443.0,
+      "burden_women": 175783.0,
+      "burden_men": 175783.0,
+      "burden_total": 351565.0,
+      "treated_women": 48868.0,
+      "treated_men": 35860.0,
+      "treated_total": 84727.0
+    },
+    {
+      "year": 2026,
+      "surface": "diagnosis",
+      "population": 1104443.0,
+      "burden_women": 35811.0,
+      "burden_men": 52522.0,
+      "burden_total": 88333.0,
+      "treated_women": 9955.0,
+      "treated_men": 10715.0,
+      "treated_total": 20670.0
+    },
+    {
+      "year": 2027,
+      "surface": "ipv_linked",
+      "population": 1112358.0,
+      "burden_women": 176977.0,
+      "burden_men": 176977.0,
+      "burden_total": 353954.0,
+      "treated_women": 49200.0,
+      "treated_men": 36103.0,
+      "treated_total": 85303.0
+    },
+    {
+      "year": 2027,
+      "surface": "diagnosis",
+      "population": 1112358.0,
+      "burden_women": 36060.0,
+      "burden_men": 52888.0,
+      "burden_total": 88949.0,
+      "treated_women": 10025.0,
+      "treated_men": 10789.0,
+      "treated_total": 20814.0
+    },
+    {
+      "year": 2028,
+      "surface": "ipv_linked",
+      "population": 1125444.0,
+      "burden_women": 179009.0,
+      "burden_men": 179009.0,
+      "burden_total": 358019.0,
+      "treated_women": 49765.0,
+      "treated_men": 36518.0,
+      "treated_total": 86282.0
+    },
+    {
+      "year": 2028,
+      "surface": "diagnosis",
+      "population": 1125444.0,
+      "burden_women": 36479.0,
+      "burden_men": 53503.0,
+      "burden_total": 89983.0,
+      "treated_women": 10141.0,
+      "treated_men": 10915.0,
+      "treated_total": 21056.0
+    },
+    {
+      "year": 2029,
+      "surface": "ipv_linked",
+      "population": 1125528.0,
+      "burden_women": 179094.0,
+      "burden_men": 179094.0,
+      "burden_total": 358189.0,
+      "treated_women": 49788.0,
+      "treated_men": 36535.0,
+      "treated_total": 86324.0
+    },
+    {
+      "year": 2029,
+      "surface": "diagnosis",
+      "population": 1125528.0,
+      "burden_women": 36491.0,
+      "burden_men": 53521.0,
+      "burden_total": 90012.0,
+      "treated_women": 10145.0,
+      "treated_men": 10918.0,
+      "treated_total": 21063.0
+    },
+    {
+      "year": 2030,
+      "surface": "ipv_linked",
+      "population": 1120352.0,
+      "burden_women": 178353.0,
+      "burden_men": 178353.0,
+      "burden_total": 356705.0,
+      "treated_women": 49582.0,
+      "treated_men": 36384.0,
+      "treated_total": 85966.0
+    },
+    {
+      "year": 2030,
+      "surface": "diagnosis",
+      "population": 1120352.0,
+      "burden_women": 36332.0,
+      "burden_men": 53287.0,
+      "burden_total": 89619.0,
+      "treated_women": 10100.0,
+      "treated_men": 10870.0,
+      "treated_total": 20971.0
+    }
+  ]
+}

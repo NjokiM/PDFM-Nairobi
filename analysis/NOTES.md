@@ -106,3 +106,26 @@ Two strictly separated rate surfaces:
                   PROXY with shrinkage lambda toward flat (default 0.5).
 pop for 2021-2030 = super-res 2020 pop x per-cell growth factor from the
 PDTimesFM forecast (growth factor was hardcoded 1.0 before this stage).
+
+## Stage 20 + validation closure (2026-12-04)
+
+- `analysis/20_results_metrics.py` (NEW) → `results/nairobi_forecast_metrics.csv`
+  (60 rows: backtest x model x horizon). Nairobi-only, 58 clusters.
+- **Bug caught:** `analysis/_arima_worker.py` passed `maxiter=60` to
+  `ARIMA.fit()`, which does not accept it → every fit raised TypeError → blanket
+  `except` replaced ALL forecasts with a flat last-value repeat. The
+  `arima_btB_2016_2020` cache was fully degenerate (median step std 0.0).
+  Fixed by dropping the kwarg + regenerating the B cache (median step std 2.35).
+  The full-panel JSON summary predates the bug and is sound.
+- **Bug caught:** first draft of stage 20 reindexed `cluster_id`-keyed forecast
+  caches against a *positional* panel index → truth shuffled, Nairobi wMAPE came
+  out 0.75 and R² negative. Fixed with `set_index("cluster_id")`.
+- Final Nairobi wMAPE: ARIMA 0.0554/0.0399, PDTimesFM 0.1154/0.0686,
+  Naive 0.1041/0.0827, TimesFM 0.1430/0.0979, Spatial-kNN 0.5517/0.5432.
+- PrevMap baseline NOT run: R is not installed on this host. Spatial-kNN (K=10)
+  is the documented stand-in; no PrevMap figure is claimed.
+- `analysis/16_mh_forecast.py` fixed: `load_inputs()` now returns
+  (surf, fcst, mh, s2, nat, panel); treatment fallback reads the `group` column
+  ("residence"/"Urban"), not `characteristic`.
+- Nairobi MH burden 2021→2030: diagnosis 85,286→89,619; ipv_linked
+  338,951→356,705; treated 19,957→20,971.
