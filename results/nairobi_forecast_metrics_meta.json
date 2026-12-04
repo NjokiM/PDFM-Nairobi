@@ -1,0 +1,7 @@
+{
+  "scope": "58 Nairobi DHS clusters (complete-series subset)",
+  "prevmap_run": false,
+  "prevmap_note": "PrevMap R code (analysis/data-code/code.R) not executed: R is not installed on this host. Spatial-kNN (K=10) is reported as the non-parametric spatial baseline stand-in.",
+  "n_clusters": 5,
+  "generated_by": "analysis/20_results_metrics.py"
+}

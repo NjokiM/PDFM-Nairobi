@@ -42,8 +42,14 @@ warnings.filterwarnings("ignore")
 def fit_one(y: np.ndarray, steps: int) -> np.ndarray:
     try:
         from statsmodels.tsa.arima.model import ARIMA
-        fit = ARIMA(y, order=(1, 1, 1)).fit(maxiter=60,
-                                            method_kwargs={"warn_convergence": False})
+        # NOTE: ARIMA.fit() has no `maxiter` kwarg -- passing one raises
+        # TypeError, which the except below swallows into a last-value
+        # fallback. That silently produced a fully degenerate ARIMA baseline
+        # (every cluster = a flat repeat of its last observation) in the
+        # btB_2016_2020 cache. Convergence warnings are silenced via
+        # method_kwargs only.
+        fit = ARIMA(y, order=(1, 1, 1)).fit(
+            method_kwargs={"warn_convergence": False})
         f = np.asarray(fit.forecast(steps), dtype=float)
     except Exception:
         f = np.repeat(y[-1], steps)
