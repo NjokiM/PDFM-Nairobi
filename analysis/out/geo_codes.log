@@ -1,0 +1,41 @@
+[A] direct sub-region codes ...
+  [explore] HTTP400 (attempt 1)
+  [explore] HTTP400 (attempt 2)
+  [explore] HTTP400 (attempt 3)
+  [explore] HTTP400 (attempt 4)
+  [explore] HTTP400 (attempt 5)
+  [explore] HTTP400 (attempt 6)
+  [explore] HTTP400 (attempt 7)
+  [explore] GAVE UP
+  [direct] 'KE-30'      -> fail
+  [explore] HTTP400 (attempt 1)
+  [explore] HTTP400 (attempt 2)
+  [explore] HTTP400 (attempt 3)
+  [explore] HTTP400 (attempt 4)
+  [explore] HTTP400 (attempt 5)
+  [explore] attempt 6 net error ConnectionError
+  [explore] HTTP400 (attempt 7)
+  [explore] GAVE UP
+  [direct] 'KE-47'      -> fail
+  [explore] HTTP400 (attempt 1)
+  [explore] HTTP400 (attempt 2)
+  [explore] HTTP400 (attempt 3)
+  [explore] HTTP400 (attempt 4)
+  [explore] HTTP400 (attempt 5)
+  [explore] HTTP400 (attempt 6)
+  [explore] attempt 7 net error ReadTimeout
+  [explore] GAVE UP
+  [direct] 'KE-01'      -> fail
+[B] full code list ...
+  [widget_comparedgeo] 429 -> sleep 12s (attempt 1)
+  [widget_comparedgeo] 429 -> sleep 22s (attempt 2)
+  [widget_comparedgeo] 429 -> sleep 39s (attempt 3)
+  [widget_comparedgeo] 429 -> sleep 70s (attempt 4)
+  [widget_comparedgeo] 429 -> sleep 126s (attempt 5)
+  [widget_comparedgeo] 429 -> sleep 180s (attempt 6)
+  [widget_comparedgeo] 429 -> sleep 180s (attempt 7)
+  [widget_comparedgeo] GAVE UP
+
+[out] wrote /Users/njoki/Desktop/Stuff/Doing/Projects/Masters Thesis/PDFM/analysis/out/trends_geo_codes.json
+direct: {"KE-30": "fail", "KE-47": "fail", "KE-01": "fail"}
+n_geos: None keys: None

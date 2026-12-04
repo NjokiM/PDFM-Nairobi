@@ -1,0 +1,10 @@
+{
+  "direct": {
+    "KE-30": "fail",
+    "KE-47": "fail",
+    "KE-01": "fail"
+  },
+  "codes": {
+    "comparedgeo": "failed"
+  }
+}

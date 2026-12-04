@@ -1,0 +1,9 @@
+[1] region codes for KE ...
+  [explore] ok (cached)
+  [widget_comparedgeo] ok (cached)
+    200 regions resolved
+Traceback (most recent call last):
+  File "/Users/njoki/Desktop/Stuff/Doing/Projects/Masters Thesis/PDFM/analysis/trends_client.py", line 174, in <module>
+    for k, v in list(gd.items())[:60]:
+                     ^^^^^^^^
+AttributeError: 'list' object has no attribute 'items'

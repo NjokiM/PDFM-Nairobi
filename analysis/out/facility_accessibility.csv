@@ -1,0 +1,59 @@
+cluster_id,s2_token,latitude,longitude,nearest_mh_defensible_km,nearest_mh_defensible_minutes,nearest_mh_defensible_name,n_mh_defensible_within_5km,nearest_mh_broad_km,nearest_mh_broad_minutes,nearest_mh_broad_name,n_mh_broad_within_5km,nearest_general_km,nearest_general_minutes,nearest_general_name,n_general_within_5km
+1635,182f197,-1.276675,36.734784,7.207,22.5,Qaribu Hope Therapy Centre,0,1.788,5.6,Riruta Health Centre,3,1.023,3.2,Bare Chemist,122
+1636,182f1a3,-1.287486,36.743853,6.533,20.4,Qaribu Hope Therapy Centre,0,1.473,4.6,Melchizedek Hospital,7,0.135,0.4,Equity Afia Kawangware,225
+1637,182f1bb,-1.302807,36.735895,7.908,24.7,Kenyatta National Hospital,0,1.647,5.1,Riruta Health Centre,6,0.794,2.5,Sanatorium,195
+1638,182f1bd,-1.287738,36.737683,7.188,22.4,Qaribu Hope Therapy Centre,0,1.219,3.8,Riruta Health Centre,4,0.383,1.2,Satelite Chemist,164
+1639,182f1bf,-1.28488,36.705636,10.557,32.9,Qaribu Hope Therapy Centre,0,2.483,7.7,Riruta Health Centre,2,0.738,2.3,Mani Medical Clinic and Laboratory,78
+1640,182f195,-1.277947,36.699243,11.143,34.8,Qaribu Hope Therapy Centre,0,3.419,10.7,Riruta Health Centre,1,1.249,3.9,Mani Medical Clinic and Laboratory,38
+1641,182f131,-1.305046,36.919574,4.082,12.7,Mama Lucy Kibaki Memorial Hospital,1,3.944,12.3,St. Paul's Medical Clinic,3,0.809,2.5,Level 3,120
+1642,182f13b,-1.302381,36.896993,3.099,9.7,Mama Lucy Kibaki Memorial Hospital,1,2.191,6.8,St. Paul's Medical Clinic,4,0.567,1.8,Bahati Tassia Medical Centre,190
+1643,182f13b,-1.305329,36.90277,3.443,10.7,Mama Lucy Kibaki Memorial Hospital,1,2.341,7.3,St. Paul's Medical Clinic,4,0.266,0.8,Bahati Tassia Medical Centre,184
+1644,182f13b,-1.308914,36.893488,3.867,12.1,Mama Lucy Kibaki Memorial Hospital,1,1.367,4.3,St. Paul's Medical Clinic,3,0.476,1.5,Bristol Park Hospital Fedha,196
+1645,182f121,-1.330065,36.889436,6.261,19.5,Mama Lucy Kibaki Memorial Hospital,0,1.207,3.8,St. Paul's Medical Clinic,1,0.017,0.1,Gertrude's Children's Hospital,196
+1646,182f123,-1.324304,36.88768,5.671,17.7,Mama Lucy Kibaki Memorial Hospital,0,0.543,1.7,St. Paul's Medical Clinic,1,0.086,0.3,Proposed Health Centre,210
+1647,182f123,-1.315733,36.87194,5.48,17.1,Mama Lucy Kibaki Memorial Hospital,0,1.74,5.4,St. Paul's Medical Clinic,4,0.14,0.4,Fairview Nursing Home Kware,258
+1648,182f123,-1.315135,36.869507,5.579,17.4,Mama Lucy Kibaki Memorial Hospital,0,2.019,6.3,St. Paul's Medical Clinic,5,0.086,0.3,Lea Toto Community (Mukuru Reuben),256
+1649,182f137,-1.290534,36.922616,3.162,9.9,Mama Lucy Kibaki Memorial Hospital,1,2.935,9.2,Gertrudes Childrens,2,1.031,3.2,Level 3,70
+1650,182f147,-1.263614,36.907496,1.538,4.8,Mama Lucy Kibaki Memorial Hospital,1,0.52,1.6,Gertrudes Childrens,7,0.497,1.6,Aga Khan Hospital Komarock,204
+1651,182f13b,-1.297209,36.896965,2.526,7.9,Mama Lucy Kibaki Memorial Hospital,1,2.526,7.9,Mama Lucy Kibaki Memorial Hospital,4,0.497,1.6,Kware Dispensary,205
+1652,182f13b,-1.30025,36.904296,2.912,9.1,Mama Lucy Kibaki Memorial Hospital,1,2.862,8.9,St. Paul's Medical Clinic,4,0.418,1.3,Kware Dispensary,189
+1653,182f13d,-1.2946,36.888185,2.533,7.9,Mama Lucy Kibaki Memorial Hospital,1,2.202,6.9,Jamaa Mission,8,0.124,0.4,Getrudes Children's Hospital Donholm,384
+1654,182f147,-1.274239,36.903627,0.508,1.6,Mama Lucy Kibaki Memorial Hospital,1,0.508,1.6,Mama Lucy Kibaki Memorial Hospital,5,0.764,2.4,Aga Khan Hospital Komarock,257
+1655,182f115,-1.282684,36.855002,2.667,8.3,Mathari National Teaching & Referral Hospital,2,0.955,3.0,Care Hospital,16,0.828,2.6,City Point Medical Centre,500
+1656,182f115,-1.279953,36.865202,3.042,9.5,Mathari National Teaching & Referral Hospital,2,0.916,2.9,Jamaa Mission,14,0.326,1.0,Access Afya Kiambiu,519
+1657,182f115,-1.289652,36.847615,3.253,10.2,Mathari National Teaching & Referral Hospital,2,1.024,3.2,Care Hospital,19,0.995,3.1,Pumwani Maternity Hospital,501
+1658,182f3fb,-1.193683,36.912691,9.123,28.5,Mama Lucy Kibaki Memorial Hospital,0,1.469,4.6,Kahawa Wendani Hospital,6,0.408,1.3,Kahawa Health Centre,43
+1659,182f3e5,-1.189623,36.909763,9.522,29.7,Mama Lucy Kibaki Memorial Hospital,0,1.88,5.9,Kahawa Wendani Hospital,6,0.425,1.3,Kahawa Health Centre,42
+1660,182f3e5,-1.199679,36.903325,8.343,26.0,Mama Lucy Kibaki Memorial Hospital,0,2.561,8.0,Kahawa Wendani Hospital,6,1.186,3.7,Helpers Health Services,56
+1661,182f15b,-1.24013,36.891256,3.929,12.3,Mama Lucy Kibaki Memorial Hospital,1,0.799,2.5,Bidii Nursing Home,11,0.313,1.0,Kemrif hospital,280
+1662,182f3e5,-1.200247,36.901041,8.269,25.8,Mama Lucy Kibaki Memorial Hospital,0,2.823,8.8,Kahawa Wendani Hospital,6,1.36,4.2,Helpers Health Services,57
+1663,182f157,-1.228442,36.917596,5.529,17.3,Mama Lucy Kibaki Memorial Hospital,0,0.372,1.2,St . Francis Community Hospital,8,0.14,0.4,Huduma Medical Center,133
+1664,182f157,-1.225545,36.928121,6.338,19.8,Mama Lucy Kibaki Memorial Hospital,0,1.318,4.1,St . Francis Community Hospital,8,0.386,1.2,Ironwood Hospital,79
+1665,182f157,-1.229384,36.921501,5.611,17.5,Mama Lucy Kibaki Memorial Hospital,0,0.733,2.3,St . Francis Community Hospital,8,0.362,1.1,Huduma Medical Center,128
+1666,182f15d,-1.24398,36.875642,3.767,11.8,Mathari National Teaching & Referral Hospital,2,1.929,6.0,Bidii Nursing Home,13,0.597,1.9,Green wood medical clinic,336
+1667,182f15d,-1.246348,36.88887,3.339,10.4,Mama Lucy Kibaki Memorial Hospital,1,0.435,1.4,Bidii Nursing Home,12,0.128,0.4,Redeemed Gospel Church Clinic,300
+1668,182f107,-1.312065,36.789429,2.323,7.2,Kenyatta National Hospital,1,0.346,1.1,Kibera South Health Center,19,0.081,0.3,Chemist,414
+1669,182f109,-1.310444,36.796086,1.622,5.1,Kenyatta National Hospital,2,0.956,3.0,Kibera South Health Center,21,0.107,0.3,Amref-Kibera Health Centre,437
+1670,182f053,-1.348092,36.741336,8.999,28.1,Kenyatta National Hospital,0,5.057,15.8,Karen Surgery,0,1.974,6.2,Jubilee Centre Karen,5
+1671,182f107,-1.321969,36.789074,3.088,9.6,Kenyatta National Hospital,1,0.762,2.4,Kibera South Health Center,19,0.607,1.9,Langata Chemists,371
+1672,182f115,-1.288264,36.858995,3.414,10.7,Mathari National Teaching & Referral Hospital,2,1.617,5.0,Care Hospital,16,0.206,0.6,Bahati Health Centre,507
+1673,182f13f,-1.287675,36.872183,3.324,10.4,Mama Lucy Kibaki Memorial Hospital,2,0.692,2.2,Jamaa Mission,13,0.32,1.0,Metropolitan Hospital,527
+1674,182f117,-1.29685,36.860227,4.346,13.6,Mathari National Teaching & Referral Hospital,2,2.237,7.0,Jamaa Mission,13,0.871,2.7,Bahati Health Centre,494
+1675,182f13d,-1.300852,36.869968,4.358,13.6,Mama Lucy Kibaki Memorial Hospital,1,2.178,6.8,Jamaa Mission,10,0.595,1.9,Makadara Health Centre,449
+1676,182f143,-1.25525,36.869368,2.658,8.3,Mathari National Teaching & Referral Hospital,2,0.714,2.2,Grace Medical Clinic,15,0.223,0.7,Nuffield Medical Service Providers,333
+1677,182f169,-1.258803,36.848667,0.345,1.1,Mathari National Teaching & Referral Hospital,1,0.345,1.1,Mathari National Teaching & Referral Hospital,16,0.437,1.4,Clinic,357
+1678,182f169,-1.262414,36.852339,0.736,2.3,Mathari National Teaching & Referral Hospital,1,0.324,1.0,mathare family Hope centre,14,0.061,0.2,Ebenezer Pharmacy,358
+1679,182f143,-1.256586,36.880109,2.907,9.1,Mama Lucy Kibaki Memorial Hospital,2,1.747,5.5,Bidii Nursing Home,13,0.126,0.4,Catholic Dispensary Kariobangi,335
+1680,182f141,-1.263711,36.885266,1.954,6.1,Mama Lucy Kibaki Memorial Hospital,2,1.954,6.1,Mama Lucy Kibaki Memorial Hospital,13,0.381,1.2,Jamii Wellness Hospital,338
+1681,182f143,-1.256004,36.888811,2.36,7.4,Mama Lucy Kibaki Memorial Hospital,2,1.073,3.3,Bidii Nursing Home,13,0.229,0.7,Chemist,332
+1682,182f145,-1.25666,36.90899,2.278,7.1,Mama Lucy Kibaki Memorial Hospital,1,1.16,3.6,Gertrudes Childrens,7,1.175,3.7,Dandora II Health Center,193
+1683,182f14d,-1.261266,36.945857,5.408,16.9,Mama Lucy Kibaki Memorial Hospital,0,3.948,12.3,Gertrudes Childrens,1,1.085,3.4,Benchmark Pharmacy,38
+1684,182f151,-1.242313,36.922214,4.416,13.8,Mama Lucy Kibaki Memorial Hospital,1,1.996,6.2,St . Francis Community Hospital,6,0.896,2.8,Conerstone Clinic,129
+1685,182f6ed,-1.276749,37.06173,18.084,56.4,Mama Lucy Kibaki Memorial Hospital,0,16.815,52.5,Gertrudes Childrens,0,6.33,19.8,RFH HEALTHCARE,0
+1686,182f173,-1.267674,36.824082,2.569,8.0,Mathari National Teaching & Referral Hospital,4,0.679,2.1,Aga Khan University Hospital,25,0.566,1.8,Mediheal Diagnostic & Fertility Centre,346
+1687,182f111,-1.302119,36.842689,3.97,12.4,Kenyatta National Hospital,2,1.064,3.3,The Mater Misericordiae Hospital (Mukuru),12,0.555,1.7,Afya Medical Clinic,422
+1688,182f11b,-1.31506,36.843141,4.321,13.5,Kenyatta National Hospital,1,1.296,4.0,The Mater Misericordiae Hospital (Mukuru),8,0.175,0.5,RTI health centre,311
+1689,182f199,-1.273167,36.740089,6.572,20.5,Qaribu Hope Therapy Centre,0,2.434,7.6,Riruta Health Centre,3,0.89,2.8,Goodlife Pharmacy,126
+1690,182f19b,-1.265282,36.745103,5.979,18.7,Qaribu Hope Therapy Centre,0,3.428,10.7,Melchizedek Hospital,4,0.445,1.4,Goodlife Pharmacy,128
+1691,182f185,-1.234332,36.750135,6.511,20.3,Qaribu Hope Therapy Centre,0,3.844,12.0,Nairobi Adventist Hospital,1,1.29,4.0,Malrich Pharmacy,26
+1692,182f179,-1.246168,36.796156,2.134,6.7,Psychologist Rechael Mbugwa & Associates,2,1.772,5.5,Medanta Kenya,13,0.298,0.9,,73

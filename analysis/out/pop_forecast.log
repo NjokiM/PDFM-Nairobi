@@ -1,0 +1,33 @@
+[..] 1691 clusters, 21 years (2000-2020)
+[ok] all 21 WorldPop rasters cached
+[ok] sampled 1691 clusters x 21 years (radius 1 px, nodata masked); 46 empty windows -> 0
+     2000: r=0.881 median DHS/WP=0.883 (n=1684)
+     2005: r=0.880 median DHS/WP=0.874 (n=1684)
+     2010: r=0.880 median DHS/WP=0.869 (n=1684)
+     2015: r=0.879 median DHS/WP=0.877 (n=1684)
+     2020: r=0.889 median DHS/WP=0.906 (n=1685)
+/Users/njoki/Desktop/Stuff/Doing/Projects/Masters Thesis/PDFM/analysis/04_population_forecast.py:181: RuntimeWarning: All-NaN slice encountered
+  scale = np.nanmedian(ratios, axis=1)
+[ok] calibrated: scale median 0.882, p5-p95 [0.25, 1.96], 6 clusters defaulted to 1.0
+[ok] wrote pop_series_clusters.csv (1691 x 23)
+[..] eval: train 2000-2017, predict [2018, 2019, 2020]
+ See https://github.com/google-research/timesfm/blob/master/README.md for updated APIs.
+Loaded PyTorch TimesFM, likely because python version is 3.11.2 (v3.11.2:878ead1ac1, Feb  7 2023, 10:02:41) [Clang 13.0.0 (clang-1300.0.29.30)].
+[ok] TimesFM loaded in 7.3s (cpu, 1.0-200m, local models/)
+     forecast rows 256/1691 (8s)
+     forecast rows 512/1691 (16s)
+     forecast rows 768/1691 (22s)
+     forecast rows 1024/1691 (27s)
+     forecast rows 1280/1691 (34s)
+     forecast rows 1536/1691 (42s)
+     forecast rows 1691/1691 (46s)
+     TimesFM   {'n': 5073, 'MAE': 475.684, 'RMSE': 1800.419, 'R2': 0.6498, 'R2_log': 0.7032, 'MAPE': 3145455.875}
+     PDTimesFM {'n': 5073, 'MAE': 86.197, 'RMSE': 318.586, 'R2': 0.989, 'R2_log': 0.9064, 'MAPE': 165416798.2834}
+[..] prod: train 2000-2020, forecast [2021, 2022, 2023, 2024, 2025]
+     forecast rows 256/1691 (14s)
+     forecast rows 512/1691 (24s)
+     forecast rows 768/1691 (35s)
+     forecast rows 1024/1691 (47s)
+     forecast rows 1280/1691 (57s)
+     forecast rows 1536/1691 (69s)
+     forecast rows 1691/1691 (79s)

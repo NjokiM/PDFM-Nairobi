@@ -1,0 +1,57 @@
+{
+  "outcome": "violence_prevalence",
+  "outcome_caveat": "KDHS 2022 physical IPV among women -- a mental-health-LINKED indicator, not a depression/anxiety measure.",
+  "model": "LightGBM weighted-L2 on IPV prevalence, weight = women interviewed",
+  "features": {
+    "geospatial": 10,
+    "ipv_strata": 8,
+    "pdfm_embeddings": 330
+  },
+  "n_train": 1691,
+  "spatial_cv": {
+    "cv": "GroupKFold(5) by adm1name (county-blocked)",
+    "objective": "weighted L2 on the proportion, weight = women interviewed",
+    "n_scored": 1691,
+    "MAE": 0.1204,
+    "RMSE": 0.1519,
+    "R2": 0.0241,
+    "spearman_rho": 0.2545,
+    "smoothed_R2": 0.0423,
+    "smoothed_MAE": 0.12,
+    "smoothed_spearman_rho": 0.2194,
+    "baseline_MAE_predict_mean": 0.1235,
+    "exposure_median": 9.0,
+    "noise_note": "Each cluster's prevalence comes from <=18 women (DHS violence module subsample); binomial SE at Ex=9, p=.16 is ~0.12, which is the same size as the spatial signal.",
+    "verdict": "usable spatial signal after smoothing"
+  },
+  "top_features": {
+    "pct_age_15_29": 415,
+    "violence_history_total": 298,
+    "cases_education": 246,
+    "cases_marital": 241,
+    "cases_alcohol": 230,
+    "cases_employment": 200,
+    "cases_wealth": 144,
+    "Global_Human_Footprint": 122,
+    "Enhanced_Vegetation_Index_2020": 112,
+    "Travel_Times": 109,
+    "feature183": 100,
+    "feature326": 98,
+    "feature197": 93,
+    "Nightlights_Composite": 90,
+    "feature90": 89
+  },
+  "grid": {
+    "step_km": 1.0,
+    "cells": 1683,
+    "s2_level": 12,
+    "s2_cells": 430
+  },
+  "nairobi_prevalence_mean": 0.1388,
+  "nairobi_prevalence_p90": 0.2672,
+  "nairobi_pop_2020": 1056960.0,
+  "nairobi_pop_2030": 1056960.0,
+  "growth_factor_2030": 1.0,
+  "burden_2020": 167509.0,
+  "burden_2030": 167509.0
+}

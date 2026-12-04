@@ -1,0 +1,71 @@
+{
+  "stage": "19_gbv_linkage",
+  "question": "Is there an association between mental health and GBV in Kenya?",
+  "design": "CROSS-SECTIONAL SPATIAL ASSOCIATION (KDHS 2022, one round). No time dimension -> NO causal or temporal claim is made.",
+  "mental_health_measure": "KDHS 2022 Table 14.6C: 'ever told by a healthcare worker that you have depression/anxiety'. Cross-sectional, diagnosis-access biased.",
+  "gbv_measure": "KDHS 2022 physical IPV among women, cluster level (Pf/Ex).",
+  "county_level": {
+    "women diagnosis rate vs IPV prevalence": {
+      "n_counties": 47,
+      "pearson_r": 0.0422,
+      "pearson_p": 0.7781,
+      "spearman_rho": 0.0991,
+      "spearman_p": 0.5076
+    },
+    "men diagnosis rate vs IPV prevalence": {
+      "n_counties": 47,
+      "pearson_r": 0.1124,
+      "pearson_p": 0.4519,
+      "spearman_rho": 0.3232,
+      "spearman_p": 0.02671
+    },
+    "women diagnosis vs IPV case rate": {
+      "n_counties": 47,
+      "pearson_r": 0.0475,
+      "pearson_p": 0.7512,
+      "spearman_rho": 0.1104,
+      "spearman_p": 0.46
+    }
+  },
+  "cluster_level_raw": {
+    "dx_women": {
+      "n": 1691,
+      "pearson_r": 0.0206,
+      "pearson_p": 0.3975,
+      "spearman_rho": 0.0472,
+      "spearman_p": 0.05227
+    },
+    "dx_men": {
+      "n": 1691,
+      "pearson_r": 0.0505,
+      "pearson_p": 0.03796,
+      "spearman_rho": 0.1618,
+      "spearman_p": 2.217e-11
+    }
+  },
+  "covariate_adjusted_cv": {
+    "with_MH": {
+      "n": 1691,
+      "cv_MAE": 0.11985,
+      "cv_R2": 0.03722,
+      "baseline_MAE": 0.12353
+    },
+    "without_MH": {
+      "n": 1691,
+      "cv_MAE": 0.11895,
+      "cv_R2": 0.04036,
+      "baseline_MAE": 0.12353
+    }
+  },
+  "mh_contribution_to_prediction": {
+    "delta_cv_MAE": -0.0009,
+    "delta_cv_R2": -0.00314,
+    "interpretation": "negative delta_MAE / positive delta_R2 means the county mental-health rate adds information beyond the full covariate set."
+  },
+  "caveats": [
+    "County diagnosis rate is constant within a county, so the cluster-level 'MH effect' is really a BETWEEN-county effect.",
+    "Reverse causality is unidentifiable: violence causes depression and depression increases violence risk. Both directions are plausible.",
+    "Diagnosis rates capture access to care as much as need.",
+    "The IPV subsample is ~9 women per cluster, so the outcome itself is very noisy (binomial SE ~= 0.12 at Ex=9)."
+  ]
+}

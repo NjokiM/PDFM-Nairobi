@@ -1,0 +1,19 @@
+{
+  "source": "Kenya DHS 2022, Table 14.6C (Depression diagnosis and treatment by county)",
+  "pdf": "Reports/KDHS report2022.pdf",
+  "pdf_page_index": 532,
+  "report_page": 491,
+  "question": "Percentage of women and men age 15-49 who have been told by a healthcare provider that they have depression or anxiety",
+  "n_counties": 47,
+  "national_women_pct": 4.0,
+  "national_men_pct": 3.1,
+  "parsed_weighted_women_pct": 4.016,
+  "parsed_weighted_men_pct": 3.08,
+  "nairobi_women_pct": 3.0,
+  "nairobi_men_pct": 4.4,
+  "temporal": "CROSS-SECTIONAL ONLY -- KDHS 2022 is a single survey wave here.",
+  "caveat": "Diagnosis-based indicator: reflects both true prevalence and access to diagnostic services. Counties with better healthcare access will read higher. Not a symptom-prevalence measure.",
+  "suppressed_cells": 43,
+  "note_asterisk": "asterisk = fewer than 25 unweighted cases, suppressed",
+  "note_parens": "parentheses = based on 25-49 unweighted cases"
+}

@@ -1,0 +1,10 @@
+{
+  "n_clusters": 1691,
+  "s2_level": 12,
+  "s2_unique_cells": 1518,
+  "s2_l10_unique_cells": 1030,
+  "clusters_per_cell": 1.114,
+  "mh_join_coverage_pct": 100.0,
+  "embedding_join_coverage_pct": 100.0,
+  "note": "S2 level 12 is ~1.6-2 km across; several DHS clusters share a cell, which is expected and is why cell-level aggregation uses means."
+}

@@ -1,0 +1,46 @@
+{
+  "probed_at_utc": "2026-12-04",
+  "endpoints": [
+    "https://api.dhsprogram.com/rest/dhs/indicators?countryIds=KE&perPage=500 (44 pages)",
+    "https://api.dhsprogram.com/rest/dhs/data?countryIds=KE&perPage=500 (44 pages)"
+  ],
+  "indicator_catalogue_records": 4153,
+  "distinct_indicator_ids": 4126,
+  "distinct_data_endpoint_indicators": 4145,
+  "distinct_level1_families": 25,
+  "mental_health_indicators_found": 0,
+  "search_terms": [
+    "depress",
+    "anxiet",
+    "mental",
+    "psych",
+    "suicide",
+    "psycho",
+    "distress",
+    "well-being",
+    "wellbeing",
+    "happiness",
+    "life satisfaction",
+    "emotional",
+    "diagnos",
+    "ces-d",
+    "cesd",
+    "phq",
+    "ghq",
+    "kessler",
+    "lusaco",
+    "chronic",
+    "condition",
+    "symptom",
+    "self-harm",
+    "illness"
+  ],
+  "nearest_matches": "only DV_* (domestic violence) indicators matched 'emotional'",
+  "note": "The DHS Program API exposes no mental-health indicators for Kenya; 'Chronic Conditions' (which holds depression/anxiety in the report) is absent from the 25 Level-1 families. The depression module therefore cannot be pulled machine-readably; the KDHS 2022 report PDF is the only reachable source and is used as the primary MH source.",
+  "also_dead": {
+    "rest/dhs/files": "501 legacy resource is not implemented",
+    "rest/dhs/datafiles": "501 legacy resource is not implemented",
+    "rest/dhs/indicatorGroups": "501 legacy resource is not implemented",
+    "KEIR81FL.zip (individual recode)": "404 - requires DHS account"
+  }
+}

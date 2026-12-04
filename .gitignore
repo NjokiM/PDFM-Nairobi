@@ -1,0 +1,8 @@
+.venv/
+models/
+__pycache__/
+*.pyc
+.DS_Store
+analysis/out/trends_cache/
+analysis/out/_cache/
+data/raw/

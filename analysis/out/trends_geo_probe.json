@@ -1,0 +1,24 @@
+{
+  "country_probe": {
+    "status": "ok",
+    "TIMESERIES": {
+      "status": "HTTP429"
+    },
+    "GEO_MAP": {
+      "status": "HTTP400"
+    }
+  },
+  "candidates": {
+    "KE.30": "HTTP400",
+    "KE-30": "HTTP400",
+    "KE.47": "HTTP400",
+    "KE.1": "HTTP400",
+    "KE.32": "HTTP400",
+    "KE.20": "HTTP400",
+    "NAIROBI": "HTTP400",
+    "Nairobi": "HTTP400",
+    "KE-KE": "HTTP400",
+    "KE": "ok"
+  },
+  "region_list": []
+}

@@ -1,0 +1,108 @@
+# PDFM Nairobi Mental-Health Forecasting — Working Notes
+
+Project root: `/Users/njoki/Desktop/Stuff/Doing/Projects/Masters Thesis/PDFM`
+Env: `.venv/bin/python` (python3.11). **numpy pinned 1.26.4** (torch 2.2.2 needs numpy<2)
+and **pyarrow pinned 14.0.2** (pyarrow 26 needs numpy>=2). CPU only, no MPS, 8GB RAM.
+No jax (no macOS x86 wheels). timesfm 3.0.2 installed in `.venv`.
+
+## Plan
+Checklist "PDFM-based mental-health forecasting for Nairobi" — 6 tasks.
+
+## Status
+- [x] T1 `analysis/01_build_panel.py` -> `analysis/out/panel_clusters.parquet` (1691x178),
+      58 Nairobi clusters. UTM 37S round-trip exact to 1e-8.
+- [x] T2 `analysis/02_embeddings.py` -> `embeddings_kenya.npy` (1691,330),
+      `embeddings_clusters.parquet`, `embeddings_manifest.json`.
+      Model cached at `analysis/out/embeddings_model.pt` (re-run 14s, not 6.5min).
+- [ ] T3 `analysis/03_outcomes.py` -> `mh_outcomes.csv` + `OUTCOMES_NOTES.md`  <-- IN PROGRESS
+- [ ] T4 `analysis/04_forecasting.py` -> `pop_forecast.csv` + `pop_forecast_metrics.json`
+- [ ] T5 `analysis/05_superresolution.py` -> `nairobi_mh_forecast_grid.csv` + `nairobi_forecast_map.png`
+- [ ] T6 `REPORT.md`, `analysis/README.md`, `analysis/tests/` pytest
+
+## CRITICAL SCIENTIFIC CAVEAT (carry into REPORT.md limitations)
+The outcome in this folder is **GBV physical violence**, NOT depression.
+`analysis/data-code/outcome_converted.csv` has `Pf`/`Ex` (national prevalence 0.1676).
+Depression (DHS `chd17`) exists only in the **individual recode** files, which are
+NOT in this folder. So "forecasting mental health" currently means forecasting a
+GBV-linked proxy. Must be stated plainly, never dressed up as mental health.
+
+## Official PDFM access — VERIFIED 2026-12-04 (this OVERTURNS the earlier "form closed" claim)
+- Repo `google-research/population-dynamics` = notebooks/ (5) + data/benchmarks/ ONLY.
+  **No src/, no model code, no weights.**
+- Application form https://forms.gle/ysdp5uUoPrMrhjZQA is **OPEN / accepting
+  responses**, Country dropdown **includes Kenya**. Second form (Geospatial
+  Reasoning Interest Form, issue #5, 2026-09-15) is also open and lists Kenya.
+- On approval: query `<project>.pdfm_embeddings_global.ke_embeddings_v1`
+  (cols: place_name, region_type, feature0..329, location_metadata JSON).
+- "17+ countries" is UNVERIFIED — only 8 EU countries demoed publicly.
+- No BigQuery creds / gcloud / rclone / Drive mount on this machine.
+- => Human gate that is OPEN. USER ACTION: submit the form with Country=Kenya.
+
+## PDFM recipe implemented (paper-faithful, arXiv:2411.07207 sec 6.2.1)
+per-source Linear+ReLU -> ONE GraphSAGE round -> single Linear to 330 dims
+(128 trends / 128 maps / 74 weather) -> per-part reconstruction heads.
+Huber(delta=1.0) loss, Adam + cosine LR. Masked feature reconstruction (SSL).
+**Deviation:** aggregation is a SELECTED hyperparameter (winner `mean`/h128/do0.2,
+val_loss 0.1245 @ epoch 100) — paper's literal element-wise sum overfits on this
+graph (mean degree 47.84 from same-county edges).
+
+## Probe results (held-out 9 counties, 321 nodes; primary metric = Spearman rho
+## because raster covariates are skewed AND grouped)
+| target | rho | R2 transformed |
+|---|---|---|
+| pop_2020 | +0.9506 | +0.8375 |
+| travel_times | +0.7433 | +0.5455 |
+| itn_2020 | +0.8858 | +0.6496 |
+| elevation | +0.8947 | +0.8797 |
+| nightlights | +0.8242 | +0.6852 |
+
+Gotcha: raster covariates are zonal stats -> clusters in one raster cell share an
+IDENTICAL value (9 Mombasa clusters all have pop_2020 = 10353.46289). Raw R2 on
+them is decided by 1-2 cells and is unstable. Use rho.
+
+## Known input files
+`Data/GPS dataset/KEGE8AFL/coordinates.csv` (1691), `Data/GPS dataset/KEGC8AFL/KEGC8AFL.csv`
+(1691 + ~130 covariates), `analysis/data-code/outcome_converted.csv`,
+`analysis/data-code/{Education,employment,wealth,marital,media,alcohol}.csv`
+(all shape Cluster ID,X,Y,Ex,Pf), `analysis/data-code/pred_grid_4km.csv` (36964),
+`pred_grid_6km.csv` (16445), `analysis/data-code/code.R` (PrevMap MCML),
+`Reports/KDHS report2022.pdf`, `Reports/PDFM for mental wellness.pdf`,
+`Reports/Minutes_Njoki.pdf`, `Embeddings/pdfm_embeddings/v0/us/county_embeddings.csv` (US only).
+
+## Thesis framing (Dr Frank Oloo + Mary Muthee)
+Model/map MH at super-pixel level with PDFM super-resolution; MH<->GBV link;
+accessibility of MH facilities (her 2019 BSc web geodatabase, UoN
+F19/1919/2014); optimise new fixed/mobile sites; dashboard.
+
+## RESOLVED 2026-12-04 (session: checkpoint + corrector alignment)
+- TimesFM 1.0-200m checkpoint: downloaded via hf-mirror.com in 8 parallel
+  range-chunks (HF direct was throttled to 0.04 MB/s; mirror 1.16 MB/s).
+  `models/timesfm-1.0-200m-pytorch/torch_model.ckpt` = 814,370,168 bytes, exact.
+- Installed API is `timesfm==1.3.0` (TimesFm / TimesFmHparams / TimesFmCheckpoint).
+  `forecast()` has NO `forecast_steps` kwarg -> horizon comes from
+  `hparams.horizon_len`; returns (mean, quantile). Call as
+  `m.forecast(inputs=blk, freq=np.full(n, 2))` (freq=2 = annual).
+- **BUG FOUND + FIXED (important):** the corrector was trained on TimesFM
+  columns forecasting AFTER the history end while the labels were the tail of
+  history -> (forecast, truth) pairs were misaligned by train_steps years.
+  Reference notebook cell 14 feeds TimesFM `history.iloc[:, :-train_time_steps]`
+  so its first columns ARE forecasts of the tail. Fixed in
+  `analysis/12_kenya_forecasting.py` (`hist_base`, and
+  `series.iloc[:, :-FINAL_TRAIN_STEPS]` for the final fit).
+  Effect on backtest A (200 clusters): PDTimesFM wMAPE 0.1038 (broken) ->
+  0.1145 vs TimesFM 0.1391 (fixed). The correction now HELPS, as intended.
+- train_time_steps set to 3 to match the notebook.
+- ARIMA baseline parallelised with joblib (4 cores; was the bottleneck).
+- Year columns in `kenya_population_annual.parquet` are STRINGS -> coerce to int
+  in load_data().
+
+## Mental-health forecast construction (analysis/16_mh_forecast.py)
+Kenya has NO observed MH time series. burden(cell,year) = rate(cell) x pop(cell,year).
+Two strictly separated rate surfaces:
+  * ipv_linked  = KDHS 2022 physical IPV prevalence per S2 L12 cell
+                  (mental-health-LINKED proxy, NEVER call it depression)
+  * diagnosis   = KDHS 14.6C Nairobi City county rate (women 3.0%, men 4.4%),
+                  distributed within the city using the IPV surface as a SPATIAL
+                  PROXY with shrinkage lambda toward flat (default 0.5).
+pop for 2021-2030 = super-res 2020 pop x per-cell growth factor from the
+PDTimesFM forecast (growth factor was hardcoded 1.0 before this stage).

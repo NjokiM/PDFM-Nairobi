@@ -1,0 +1,126 @@
+{
+  "stage": "18_facilities",
+  "sources": {
+    "kenya-healthsites": "HDX GeoJSON 2640 polygon features (richest, tags psychiatry)",
+    "hotosm_ken_health_facilities": "HDX GeoJSON 1995 points (completeness check)",
+    "kenya-health-facilities-in-kenya": "HDX OCHA XLSX 8932 rows (attributes, no coords)"
+  },
+  "nairobi_bbox": {
+    "lat_min": -1.35,
+    "lon_min": 36.69,
+    "lat_max": -1.18,
+    "lon_max": 37.07
+  },
+  "nairobi_facilities_total": 1263,
+  "tier_counts": {
+    "T1_psychiatry": 4,
+    "T2_psychotherapist": 1,
+    "T3_counselling": 47,
+    "T4_name": 1,
+    "T5_general": 1210
+  },
+  "mh_defensible_count": 5,
+  "mh_broad_count": 52,
+  "mh_defensible_facilities": [
+    {
+      "name": "Mama Lucy Kibaki Memorial Hospital",
+      "lat": -1.2745891881943407,
+      "lon": 36.89906971517528,
+      "tier": "T2_psychotherapist",
+      "amenity": "hospital",
+      "healthcare": "psychotherapist",
+      "speciality": "general",
+      "facility_type": NaN,
+      "owner": NaN,
+      "beds": ""
+    },
+    {
+      "name": "Mathari National Teaching & Referral Hospital",
+      "lat": -1.260436668141359,
+      "lon": 36.84602501180356,
+      "tier": "T1_psychiatry",
+      "amenity": "hospital",
+      "healthcare": "counselling",
+      "speciality": "psychiatry;child_psychiatry;neuropsychiatry",
+      "facility_type": NaN,
+      "owner": NaN,
+      "beds": ""
+    },
+    {
+      "name": "Kenyatta National Hospital",
+      "lat": -1.300759888523345,
+      "lon": 36.80700084553302,
+      "tier": "T1_psychiatry",
+      "amenity": "hospital",
+      "healthcare": "hospital",
+      "speciality": "gynaecology;paediatrics;radiology;general;surgery;trauma;emergency;humanistic;psychiatry;oncology;cardiology;orthopaedics;intensive;internal;infectious_diseases",
+      "facility_type": "Comprehensive Teaching &Referral",
+      "owner": "Ministry of Health",
+      "beds": "1455"
+    },
+    {
+      "name": "Psychologist Rechael Mbugwa & Associates",
+      "lat": -1.264801,
+      "lon": 36.8007431,
+      "tier": "T1_psychiatry",
+      "amenity": NaN,
+      "healthcare": "psychotherapist",
+      "speciality": "humanistic;psychotherapist;behavior;depth;psychology",
+      "facility_type": NaN,
+      "owner": NaN,
+      "beds": null
+    },
+    {
+      "name": "Qaribu Hope Therapy Centre",
+      "lat": -1.2668143,
+      "lon": 36.7988621,
+      "tier": "T1_psychiatry",
+      "amenity": NaN,
+      "healthcare": "psychotherapist",
+      "speciality": "psychotherapist;humanistic;psychology;depth",
+      "facility_type": NaN,
+      "owner": NaN,
+      "beds": null
+    }
+  ],
+  "accessibility_method": {
+    "distance": "haversine great-circle km",
+    "detour_factor": 1.3,
+    "speed_kmh": 25.0,
+    "minutes_formula": "haversine_km * 1.3 / 25 * 60",
+    "caveat": "TRAVEL-TIME PROXY, not routed travel time."
+  },
+  "accessibility_summary": {
+    "n_clusters": 58,
+    "mh_defensible": {
+      "mean_min": 15.0,
+      "median_min": 12.4,
+      "max_min": 56.4,
+      "clusters_over_30min": 3,
+      "clusters_over_60min": 0,
+      "clusters_zero_within_5km": 23
+    },
+    "mh_broad": {
+      "mean_min": 6.2,
+      "median_min": 5.0,
+      "max_min": 52.5,
+      "clusters_over_30min": 1,
+      "clusters_over_60min": 0,
+      "clusters_zero_within_5km": 2
+    },
+    "general_health": {
+      "mean_min": 2.0,
+      "median_min": 1.4,
+      "max_min": 19.8,
+      "clusters_over_30min": 0,
+      "clusters_over_60min": 0,
+      "clusters_zero_within_5km": 1
+    }
+  },
+  "caveats": [
+    "T3 counselling facilities in the Kenyan OSM extract are mostly HIV counselling desks, not mental-health services; reported separately.",
+    "The OCHA registry's `Facility type` vocabulary contains NO mental-health category, so it cannot by itself identify MH facilities.",
+    "Travel time is a detour-adjusted great-circle proxy, not routed.",
+    "The facility layer reflects OSM/Heat-OSM coverage, which under-represents informal and unregistered providers."
+  ]
+}

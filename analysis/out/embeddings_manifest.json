@@ -1,0 +1,354 @@
+{
+  "source": "PDFM-recipe reconstruction (self-supervised GraphSAGE on DHS Kenya 2022 cluster locations). NOT Google's official PD-Foundations embeddings.",
+  "official_embeddings": {
+    "repo": "https://github.com/google-research/population-dynamics",
+    "paper": "https://arxiv.org/abs/2411.07207",
+    "access_route_verified_2026_12_04": {
+      "readme_route": "README.md line 41-47: 'Embeddings for 17+ countries (at varying spatial resolutions) are available for research use (subject to approval) at no cost ... Approved users can access the embeddings dataset via a BigQuery Listing. Use this form to apply for research access.'",
+      "form_1_status": "OPEN / accepting responses as of 2026-12-04. https://forms.gle/ysdp5uUoPrMrhjZQA (title: 'Upcoming Google Earth AI Research Capabilities'). Page contains the PDFM text: 'Population Dynamics Foundations embeddings for 17+ countries (at varying spatial resolutions) are available for research use (subject to approval) at no cost'. Its Country dropdown INCLUDES 'Kenya' (also Central African Republic, South Africa).",
+      "form_2_status": "OPEN / accepting responses as of 2026-12-04. https://docs.google.com/forms/d/1Z9avFmTFRnJ-MGwsECA1qdrnc2E6EpROM2Lp6Y_OKNY/viewform (title: 'Geospatial Reasoning Interest Form', linked from GitHub issue #5 comment by bschilder on 2026-09-15). Its Country dropdown also includes Kenya.",
+      "bigquery_listing": "Approved users query <project>.pdfm_embeddings_global.<cc>_embeddings_v1 (country code lowercase), e.g. ke_embeddings_v1. Table schema (from the official notebooks): columns place_name, region_type, feature0..feature329, location_metadata (JSON with administrative_area_level1 / administrative_area_level2), and a `features` array. US table is <project>.pdfm_embeddings.us_embeddings_v0 with region_type in {county, zcta} and region_type='postal_code' for the global tables.",
+      "weights_status": "NOT OPEN. The repo tree contains ONLY notebooks/ (5) + data/benchmarks/ + README -- there is no src/ directory, no model code and no released weights. Verified via gh api repos/google-research/population-dynamics/git/trees/master?recursive=1.",
+      "country_coverage": "README claims '17+ countries' but does not name them. The public example notebook demonstrates only 8 European countries: ['BE','CH','DE','ES','FR','IT','NL','PT']. The paper text names no African country. Whether Kenya is among the 17+ is UNVERIFIED from public sources; the request form listing Kenya only means Kenya is an eligible applicant, not that a Kenya table exists.",
+      "verdict": "The route is a HUMAN GATE that is currently OPEN, not a technical dead end. Official Kenya/Nairobi embeddings could not be obtained inside this session because (a) it requires submitting the form and waiting for Google's approval, and (b) no authenticated BigQuery project is available here (no gcloud/bq credentials, no Drive access to the pdfm_embeddings folder). ACTION FOR THE USER: submit form 1 with Country = Kenya and a use case describing the Nairobi mental-health forecasting work; on approval, query ke_embeddings_v1 and drop it in -- the downstream interface is 330-dim and row-aligned by place_name."
+    },
+    "downstream_interface": "Official tables expose place_name, region_type, a `features` array of 330 floats and a `location_metadata` JSON; the 330 dims split 128 trends / 128 maps / 74 weather. This file reproduces that layout so official embeddings can be dropped in without touching the pipeline."
+  },
+  "access_route": "official = gated research access via an OPEN application form (BigQuery listing after approval); NOT obtained in this session (needs form submission + approval + a BigQuery project). fallback = locally trained recipe",
+  "feature_group_split": {
+    "trends": {
+      "dims": [
+        0,
+        128
+      ],
+      "n_input_features": 92,
+      "substitute": "population dynamics, nightlights, travel times, human footprint, livestock, ITN, malaria"
+    },
+    "maps": {
+      "dims": [
+        128,
+        256
+      ],
+      "n_input_features": 76,
+      "substitute": "elevation, EVI, aridity, irrigation, growing season, urban/rural, county+region identity, lat/lon, local cluster density"
+    },
+    "weather": {
+      "dims": [
+        256,
+        330
+      ],
+      "n_input_features": 83,
+      "substitute": "temperature, land-surface temperature, precipitation, rainfall, wet days, PET, frost, drought, diurnal range, monthly temperatures"
+    }
+  },
+  "train_val_split": {
+    "strategy": "county-blocked (spatial) split: 20% of the 47 counties held out entirely",
+    "seed": 20221202,
+    "train_counties": [
+      "Bomet",
+      "Bungoma",
+      "Busia",
+      "Elgeyo-Marakwet",
+      "Embu",
+      "Garissa",
+      "Homa Bay",
+      "Isiolo",
+      "Kajiado",
+      "Kakamega",
+      "Kericho",
+      "Kiambu",
+      "Kisii",
+      "Kisumu",
+      "Laikipia",
+      "Lamu",
+      "Machakos",
+      "Makueni",
+      "Mandera",
+      "Marsabit",
+      "Migori",
+      "Murang'a",
+      "Nairobi",
+      "Nakuru",
+      "Nandi",
+      "Narok",
+      "Nyamira",
+      "Nyandarua",
+      "Nyeri",
+      "Samburu",
+      "Siaya",
+      "Tana River",
+      "Tharaka-Nithi",
+      "Trans Nzoia",
+      "Uasin Gishu",
+      "Vihiga",
+      "Wajir",
+      "West Pokot"
+    ],
+    "val_counties": [
+      "Baringo",
+      "Kilifi",
+      "Kirinyaga",
+      "Kitui",
+      "Kwale",
+      "Meru",
+      "Mombasa",
+      "Taita Taveta",
+      "Turkana"
+    ],
+    "n_train_nodes": 1370,
+    "n_val_nodes": 321
+  },
+  "self_supervised_objective": {
+    "type": "masked feature reconstruction",
+    "loss": "Huber (delta=1.0), per arXiv:2411.07207 section 6.2.1",
+    "mask_rate": 0.2,
+    "epochs_max": 400,
+    "selected_config": {
+      "agg": "mean",
+      "hidden": 128,
+      "dropout": 0.2,
+      "weight_decay": 0.0001,
+      "lr": 0.01
+    },
+    "selected_val_loss": 0.12451,
+    "selected_best_epoch": 100,
+    "model_selection": "5-config grid, early stopping (patience 8 evals) on held-out-county reconstruction loss; the probe targets were NOT used for selection",
+    "sweep": [
+      {
+        "config": {
+          "agg": "mean",
+          "hidden": 256,
+          "dropout": 0.1,
+          "weight_decay": 1e-05,
+          "lr": 0.01
+        },
+        "val_loss": 0.13266,
+        "best_epoch": 230,
+        "n_epochs_run": 32
+      },
+      {
+        "config": {
+          "agg": "sum",
+          "hidden": 256,
+          "dropout": 0.1,
+          "weight_decay": 1e-05,
+          "lr": 0.01
+        },
+        "val_loss": 0.16003,
+        "best_epoch": 90,
+        "n_epochs_run": 18
+      },
+      {
+        "config": {
+          "agg": "symnorm",
+          "hidden": 256,
+          "dropout": 0.1,
+          "weight_decay": 1e-05,
+          "lr": 0.01
+        },
+        "val_loss": 0.13215,
+        "best_epoch": 230,
+        "n_epochs_run": 32
+      },
+      {
+        "config": {
+          "agg": "mean",
+          "hidden": 128,
+          "dropout": 0.2,
+          "weight_decay": 0.0001,
+          "lr": 0.01
+        },
+        "val_loss": 0.12451,
+        "best_epoch": 100,
+        "n_epochs_run": 19
+      },
+      {
+        "config": {
+          "agg": "mean",
+          "hidden": 256,
+          "dropout": 0.3,
+          "weight_decay": 0.0001,
+          "lr": 0.005
+        },
+        "val_loss": 0.12484,
+        "best_epoch": 90,
+        "n_epochs_run": 18
+      }
+    ],
+    "history": [
+      {
+        "epoch": 1,
+        "train_loss": 0.3703116476535797,
+        "val_loss": 0.5558370351791382
+      },
+      {
+        "epoch": 10,
+        "train_loss": 0.19755245745182037,
+        "val_loss": 0.24943169951438904
+      },
+      {
+        "epoch": 20,
+        "train_loss": 0.12054158747196198,
+        "val_loss": 0.17662805318832397
+      },
+      {
+        "epoch": 30,
+        "train_loss": 0.09811405092477798,
+        "val_loss": 0.15573105216026306
+      },
+      {
+        "epoch": 40,
+        "train_loss": 0.08376558125019073,
+        "val_loss": 0.14071796834468842
+      },
+      {
+        "epoch": 50,
+        "train_loss": 0.07618998736143112,
+        "val_loss": 0.13913901150226593
+      },
+      {
+        "epoch": 60,
+        "train_loss": 0.07150901854038239,
+        "val_loss": 0.14109650254249573
+      },
+      {
+        "epoch": 70,
+        "train_loss": 0.0666319876909256,
+        "val_loss": 0.13736863434314728
+      },
+      {
+        "epoch": 80,
+        "train_loss": 0.06283159554004669,
+        "val_loss": 0.13584008812904358
+      },
+      {
+        "epoch": 90,
+        "train_loss": 0.05813245102763176,
+        "val_loss": 0.13440217077732086
+      },
+      {
+        "epoch": 100,
+        "train_loss": 0.05760246515274048,
+        "val_loss": 0.12450504302978516
+      },
+      {
+        "epoch": 110,
+        "train_loss": 0.05502147972583771,
+        "val_loss": 0.12746833264827728
+      },
+      {
+        "epoch": 120,
+        "train_loss": 0.052815765142440796,
+        "val_loss": 0.12667535245418549
+      },
+      {
+        "epoch": 130,
+        "train_loss": 0.05118585005402565,
+        "val_loss": 0.12798748910427094
+      },
+      {
+        "epoch": 140,
+        "train_loss": 0.0506424605846405,
+        "val_loss": 0.13504090905189514
+      },
+      {
+        "epoch": 150,
+        "train_loss": 0.051134273409843445,
+        "val_loss": 0.14149881899356842
+      },
+      {
+        "epoch": 160,
+        "train_loss": 0.04621325433254242,
+        "val_loss": 0.13339203596115112
+      },
+      {
+        "epoch": 170,
+        "train_loss": 0.04280874878168106,
+        "val_loss": 0.141817107796669
+      },
+      {
+        "epoch": 180,
+        "train_loss": 0.04094632342457771,
+        "val_loss": 0.1483825445175171
+      }
+    ]
+  },
+  "architecture": {
+    "encoder": "per-source Linear -> ReLU projection (hidden=256) -> one GraphSAGE round (FC + ReLU on neighbour states, neighbourhood aggregation, LayerNorm) -> one linear layer of dimension 330, partitioned 128 trends / 128 maps / 74 weather with a per-part reconstruction head",
+    "aggregation": "selected 'mean' by held-out-county validation loss. The paper specifies element-wise sum; on THIS graph (mean degree 47.8, inflated by same-county edges) the unnormalised sum overfits (val loss rises after epoch ~100 and the held-out elevation probe R2 collapsed to -0.05), so the aggregation is a SELECTED HYPERPARAMETER, not a verbatim paper constant.",
+    "graph": "kNN (k=10) on geodesic distance + same-county edges",
+    "n_edges": 64508,
+    "output_dim": 330,
+    "paper_reference": "arXiv:2411.07207 section 6.2.1 (Graph Neural Network Foundation Model, phase 1)"
+  },
+  "probe_held_out_covariates": {
+    "pop_2020": {
+      "primary_metric": "spearman_rho_val",
+      "spearman_rho_val": 0.9506,
+      "val_r2_transformed": 0.8375,
+      "val_r2_raw_clipped": -1.8949,
+      "val_mae_raw_clipped": 1487.178,
+      "target_skew_train": 6.462,
+      "transform": "log1p",
+      "alpha": 1000.0,
+      "n_val_nodes": 321,
+      "n_unique_val_target_values": 234
+    },
+    "travel_times": {
+      "primary_metric": "spearman_rho_val",
+      "spearman_rho_val": 0.7433,
+      "val_r2_transformed": 0.5455,
+      "val_r2_raw_clipped": 0.3244,
+      "val_mae_raw_clipped": 35.8649,
+      "target_skew_train": 3.36,
+      "transform": "log1p",
+      "alpha": 1000.0,
+      "n_val_nodes": 321,
+      "n_unique_val_target_values": 234
+    },
+    "itn_2020": {
+      "primary_metric": "spearman_rho_val",
+      "spearman_rho_val": 0.8858,
+      "val_r2_transformed": 0.6496,
+      "val_r2_raw_clipped": 0.6496,
+      "val_mae_raw_clipped": 0.0682,
+      "target_skew_train": 0.318,
+      "transform": "identity",
+      "alpha": 100.0,
+      "n_val_nodes": 321,
+      "n_unique_val_target_values": 234
+    },
+    "elevation": {
+      "primary_metric": "spearman_rho_val",
+      "spearman_rho_val": 0.8947,
+      "val_r2_transformed": 0.8797,
+      "val_r2_raw_clipped": 0.8814,
+      "val_mae_raw_clipped": 187.1382,
+      "target_skew_train": -0.669,
+      "transform": "identity",
+      "alpha": 100.0,
+      "n_val_nodes": 321,
+      "n_unique_val_target_values": 234
+    },
+    "nightlights": {
+      "primary_metric": "spearman_rho_val",
+      "spearman_rho_val": 0.8242,
+      "val_r2_transformed": 0.6852,
+      "val_r2_raw_clipped": 0.3055,
+      "val_mae_raw_clipped": 1.1865,
+      "target_skew_train": 5.286,
+      "transform": "log1p",
+      "alpha": 10000.0,
+      "n_val_nodes": 321,
+      "n_unique_val_target_values": 161
+    }
+  },
+  "probe_notes": {
+    "primary_metric": "spearman_rho_val -- rank correlation on the held-out counties. Chosen as primary because the raster-derived covariates are heavily skewed AND grouped (clusters sharing a raster cell carry an identical value), so a raw-scale R2 on them is decided by one or two high-leverage cells and is not a stable measure of embedding quality.",
+    "skew_handling": "targets with train skew > 1.5 are fitted in log1p space; predictions are clipped to the training range before computing raw-scale metrics",
+    "grouping": "the DHS covariates are zonal statistics over a raster, so the effective sample size is the number of raster cells rather than the number of clusters (e.g. 9 Mombasa clusters all carry pop_2020 = 10353.46289)"
+  },
+  "rows": 1691,
+  "row_order": "cluster_id ascending (analysis/out/panel_clusters.parquet)",
+  "deviation_note": "Google's PDFM inputs (Google Search trends, Google Maps busyness/POI, and proprietary air-quality series) are not publicly redistributable and were not accessible here. This embedding is trained on DHS survey + raster covariates for the same locations, so it captures Kenyan context but is NOT numerically comparable to official PDFM embeddings. Any downstream metric must be read as 'with our Kenya embedding', not 'with PDFM'."
+}
