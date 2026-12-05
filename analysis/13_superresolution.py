@@ -47,6 +47,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from denominators import DENOMINATOR_NOTE, WOMEN_15_49_SHARE, women_15_49
+
 warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "analysis" / "out"
@@ -207,6 +209,69 @@ def sample_pop(tif_name, lat, lon):
     return vals
 
 
+def zonal_pop_by_s2(tif_name, tokens, county_geom):
+    """Population per S2 L12 cell: sum of 1 km WorldPop pixels inside the cell.
+
+    Each pixel is assigned to exactly one S2 cell (pixel-centre rule), so the
+    cells partition the county and their sum equals the county's zonal total --
+    no double counting, no undercount.
+
+    This replaces sampling ONE pixel at each S2 centroid. An S2 L12 cell is
+    ~4.3 km2, i.e. 4-5 1 km pixels, so the centroid sample lost ~80% of the
+    population: Nairobi came out at 846,722 against a zonal sum of 4,678,457
+    (census 2019: 4,397,073). Every burden figure inherited that 5.5x
+    undercount.
+    """
+    import rasterio
+    import s2sphere as s2
+    from rasterio.features import rasterize
+    from rasterio.windows import from_bounds
+    from shapely.geometry import Polygon, box
+
+    tif = ROOT / "models" / "worldpop_1km" / tif_name
+    if not tif.exists():
+        log(f"!! missing {tif}; population left NaN")
+        return np.full(len(tokens), np.nan)
+
+    uniq = list(dict.fromkeys(tokens))
+    index = {t: i + 1 for i, t in enumerate(uniq)}
+    shapes = []
+    for t in uniq:
+        cell = s2.Cell(s2.CellId.from_token(t))
+        vs = [s2.LatLng.from_point(cell.get_vertex(k)) for k in range(4)]
+        shapes.append((Polygon([(v.lng().degrees, v.lat().degrees) for v in vs]),
+                       index[t]))
+
+    geom = county_geom if county_geom is not None else box(
+        min(p.bounds[0] for p, _ in shapes), min(p.bounds[1] for p, _ in shapes),
+        max(p.bounds[2] for p, _ in shapes), max(p.bounds[3] for p, _ in shapes))
+
+    with rasterio.open(tif) as src:
+        win = from_bounds(*geom.bounds, transform=src.transform)
+        win = win.round_offsets().round_lengths()
+        data = src.read(1, window=win).astype("float64")
+        transform = src.window_transform(win)
+        nodata = src.nodata
+    if nodata is not None:
+        data[data == nodata] = 0.0
+    data[data < 0] = 0.0
+
+    # keep only pixels whose centre lies inside the county polygon
+    county_mask = rasterize([(geom, 1)], out_shape=data.shape,
+                            transform=transform, fill=0, dtype="uint8",
+                            all_touched=False)
+    data *= county_mask
+
+    idx = rasterize(shapes, out_shape=data.shape, transform=transform,
+                    fill=0, all_touched=False, dtype="int32")
+    sums = np.bincount(idx.ravel(), weights=data.ravel(),
+                       minlength=len(uniq) + 1)
+    out = np.array([sums[index[t]] for t in tokens], dtype="float64")
+    log(f"   zonal population: {out.sum():,.0f} over {len(uniq)} S2 cells "
+        f"(pixel-centre rule)")
+    return out
+
+
 # --------------------------------------------------------------------------- #
 def county_polygon():
     """Nairobi county polygon from stage 22, or None if that stage has not run.
@@ -281,13 +346,18 @@ def main() -> int:
                 n_1km_cells=("prevalence", "size"),
                 nearest_cluster_km=("nearest_cluster_km", "min"))
            .reset_index())
-    # Population: sample the 1km raster ONCE per S2 level-12 cell, at its centroid.
-    # Sampling per grid point would count the same raster cell several times (the
-    # grid is 1km-spaced and the raster is 1km, so neighbouring points collide),
-    # which inflated the densest cell to ~291k people in 1.2 km^2.
-    agg["pop_2020"] = sample_pop("ken_ppp_2020_1km_Aggregated_UNadj.tif",
-                                 agg.lat.values, agg.lon.values)
-    agg["burden_2020"] = agg["prevalence"] * agg["pop_2020"]
+    # Population: SUM the 1km pixels inside each S2 L12 cell (pixel-centre
+    # rule). The previous centroid sample took one pixel for a ~4.3 km2 cell
+    # and undercounted Nairobi 5.5x -- see zonal_pop_by_s2().
+    agg["pop_2020"] = zonal_pop_by_s2(
+        "ken_ppp_2020_1km_Aggregated_UNadj.tif", agg.s2_l12.tolist(), poly)
+    # DENOMINATOR: the outcome is KDHS physical IPV among WOMEN 15-49, so the
+    # population it multiplies is the women-15-49 population, not total
+    # population. Multiplying by pop_total (the previous behaviour) counted
+    # men, children and the elderly as women at risk -- a 3.13x overstatement
+    # in Nairobi. See analysis/denominators.py for the census provenance.
+    agg["women_15_49_2020"] = women_15_49(agg["pop_2020"])
+    agg["burden_2020"] = agg["prevalence"] * agg["women_15_49_2020"]
 
     factor = 1.0
     fc_path = OUT / "kenya_forecast_2021_2030.csv"
@@ -304,7 +374,8 @@ def main() -> int:
             "(run 12_kenya_forecasting.py first)")
     agg["growth_factor_2030"] = factor
     agg["pop_2030"] = agg["pop_2020"] * factor
-    agg["burden_2030"] = agg["prevalence"] * agg["pop_2030"]
+    agg["women_15_49_2030"] = women_15_49(agg["pop_2030"])
+    agg["burden_2030"] = agg["prevalence"] * agg["women_15_49_2030"]
 
     agg.to_csv(OUT / "nairobi_superres_2030.csv", index=False)
     agg.drop(columns=["growth_factor_2030", "pop_2030", "burden_2030"]).to_csv(
@@ -329,6 +400,10 @@ def main() -> int:
         "nairobi_pop_2020": round(float(agg["pop_2020"].sum()), 0),
         "nairobi_pop_2030": round(float(agg["pop_2030"].sum()), 0),
         "growth_factor_2030": round(factor, 4),
+        "burden_denominator": "women aged 15-49",
+        "women_15_49_share": round(WOMEN_15_49_SHARE, 6),
+        "denominator_note": DENOMINATOR_NOTE,
+        "nairobi_women_15_49_2020": round(float(agg["women_15_49_2020"].sum()), 0),
         "burden_2020": round(float(agg["burden_2020"].sum()), 0),
         "burden_2030": round(float(agg["burden_2030"].sum()), 0),
     }

@@ -57,9 +57,13 @@
   },
   "nairobi_prevalence_mean": 0.1522,
   "nairobi_prevalence_p90": 0.3436,
-  "nairobi_pop_2020": 846722.0,
-  "nairobi_pop_2030": 924972.0,
+  "nairobi_pop_2020": 4673267.0,
+  "nairobi_pop_2030": 5105149.0,
   "growth_factor_2030": 1.0924,
-  "burden_2020": 128059.0,
-  "burden_2030": 139894.0
+  "burden_denominator": "women aged 15-49",
+  "women_15_49_share": 0.319587,
+  "denominator_note": "Burden denominators are Nairobi women/men aged 15-49, using Kenya 2019 census Volume III Table 2.3 shares (women 0.31959, men 0.30991 of total population). KDHS 2022 physical IPV is measured among women 15-49 only; no male IPV prevalence is measured, so male IPV burden is not estimable.",
+  "nairobi_women_15_49_2020": 1493517.0,
+  "burden_2020": 257217.0,
+  "burden_2030": 280987.0
 }

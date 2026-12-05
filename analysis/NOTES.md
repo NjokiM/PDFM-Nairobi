@@ -161,3 +161,45 @@ PDTimesFM forecast (growth factor was hardcoded 1.0 before this stage).
   `cells.json` is now 196 cells (was 430), totals corrected.
 - `analysis/cache/`, `analysis/out/*_rerun.log`, `analysis/out/*.npy` are now
   gitignored (the admin cache alone is 69 MB).
+
+## The doubled burden was three bugs stacked (2026-12-03)
+
+Supersedes the totals quoted in the 2026-12-05 section above. That section's
+pop 846,722 / burden 128,059 were themselves wrong for a reason nobody had
+checked: the numbers were internally consistent, so nothing flagged them.
+
+- **Bug 1 — invented male IPV rate.** Stage 16 did
+  `d["rate_ipv_men"] = d["prevalence"]`, reusing the women's column, so
+  `burden_men` equalled `burden_women` to the last digit in all 10 years. KDHS
+  2022 does not measure physical IPV among men at all. `SURFACES` is now
+  `(("ipv_linked","rate_ipv_women",None), ("diagnosis","rate_dx_women","rate_dx_men"))`;
+  a `None` male rate emits `burden_men = null`, keeps the labelled
+  `burden_men_if_rate_equal` scenario, and excludes it from `burden_total`.
+- **Bug 2 — total population as the denominator.** Both stage 13
+  (`burden_2020 = prevalence * pop_2020`) and stage 16 (`bw = rate * gy["pop"]`)
+  multiplied the women-15-49 rate by **total** population. Kenya 2019 census
+  Vol. III (openAFRICA CSV mirror; the KNBS PDF and repo URLs 404) gives Nairobi
+  women 15-49 = 1,405,171 of 4,396,828 = **0.319587**, men 15-49 = **0.309910**.
+  The national share (0.2543) would have understated the urban county by 20%, so
+  the county's own share is used. Overstatement factor: **3.13×**.
+  New module `analysis/denominators.py` is the single source of truth.
+- **Bug 3 — one pixel per 4.3 km² cell.** `sample_pop()` took a single WorldPop
+  pixel at each S2 centroid to represent a cell covering 4–5 pixels, which is
+  how Nairobi ended up at 846,722 against a census 4,397,073. New
+  `zonal_pop_by_s2()` rasterises pixel centres and sums with `np.bincount`.
+  `sample_pop()` is retained for its other callers.
+- Measured bbox phantom population: **1,075,228 of 5,753,529 (18.7%)** — the
+  earlier 274,820 was an artifact of the undercounted sampling, not a smaller
+  bbox error.
+- Corrected county-masked totals — stage 13 (2020/2030): pop **4,673,267** →
+  **5,105,149**; women 15-49 **1,493,517** → **1,631,626**; IPV-linked burden
+  **257,217** → **280,987**. Stage 13 emits the IPV-linked burden only; the
+  diagnosis surface lives in stage 16.
+  Stage 16 (2021→2030): ipv_linked **260,261 → 277,603**, diagnosis
+  **117,594 → 125,091**, treated **27,582 → 29,340**.
+- Stage 16's 2030 population (**5,011,543**) differs from stage 13's
+  (**5,105,149**) by 1.8% because stage 16 applies cluster-level growth factors
+  per cell where stage 13 reads the super-resolution column. Both are reported
+  in README/REPORT; neither is a measured 2030 population.
+- Webapp re-verified in the browser against stage 16: all four surface/year
+  sums match to rounding (117,595 / 125,090 / 260,261 / 277,603). 29 tests pass.

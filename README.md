@@ -66,10 +66,12 @@ cd webapp && python3 -m http.server 8777   # then open http://localhost:8777
 ```
 
 Stage 13 **clips the prediction grid to the Nairobi county polygon** (stage 22
-output) before anything is summed. Without it, 262 of 430 grid cells labelled
-"Nairobi" sit in Kiambu and Machakos — 274,820 phantom people in every total.
-If you skip stage 22, stage 13 falls back to the raw bbox and says so in the
-report.
+output) before anything is summed. Without it, the bounding box labelled
+"Nairobi" carries **1,075,228 phantom people (18.7% of 5,753,529)** who live in
+Kiambu, Machakos and Kajiado. Population is summed **per S2 cell** (every 1 km
+pixel assigned to exactly one cell), not sampled at cell centroids — the
+centroid sample undercounted the county 5.5×. If you skip stage 22, stage 13
+falls back to the raw bbox and says so in the report.
 
 ## Testing
 
@@ -85,12 +87,27 @@ a pytest suite for the primitives:
 
 ## Headline numbers (county-masked)
 
-| Quantity | 2020/2021 | 2030 |
+| Quantity | 2021 | 2030 |
 |---|---|---|
-| Nairobi population | 846,722 | 924,972 |
-| IPV-linked burden | 128,059 / 258,650 | 139,894 / 274,100 |
-| Diagnosis burden | 63,511 | 67,227 |
-| Treated (diagnosis surface) | 14,862 | 15,731 |
+| Nairobi population | 4,724,580 | 5,011,543 |
+| Women aged 15-49 | 1,509,916 | 1,601,626 |
+| IPV-linked burden (**women 15-49 only**) | 260,261 | 277,603 |
+| Diagnosis burden (women + men 15-49) | 117,594 | 125,091 |
+| Treated (diagnosis surface) | 27,582 | 29,340 |
+
+Source: `analysis/16_mh_forecast.py` on the 196-cell county-masked S2 grid —
+the same series the web app plots. Stage 13 anchors 2020 directly on the
+super-resolution grid instead: population **4,673,267**, women 15-49
+**1,493,517**, IPV-linked burden **257,217** (2030: 5,105,149 / 1,631,626 /
+280,987). The two 2030 populations differ by **1.8%** because stage 16 applies
+cluster-level growth factors per S2 cell while stage 13 reads the
+super-resolution population column; both are reported rather than reconciled,
+since neither is a measured 2030 population.
+
+The male IPV-linked burden is **not estimable** — KDHS 2022 measures physical
+IPV among women only. Multiplying the women's rate by the male population (the
+old behaviour) would add 252,378 people to the 2021 total; that figure is
+retained as `burden_men_if_rate_equal` and is excluded from every headline.
 
 Model accuracy: Nairobi wMAPE 0.1154 (A) / 0.0686 (B) for the
 embedding-corrected forecast vs 0.1430 / 0.0979 for raw TimesFM. The

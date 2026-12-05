@@ -191,11 +191,27 @@ super-resolution surface must be presented with its uncertainty, not as a point 
 
 Population accounting: the S2 grid is **clipped to the Nairobi county polygon**
 before anything is summed (`analysis/22_admin_boundaries.py`, mask recorded in
-`superres_model_report.json`). This matters: of the 430 cells the old
-bounding-box crop labelled "Nairobi", **262 (61%) lay in Kiambu and Machakos**,
-carrying 274,820 phantom people. On the county-masked grid (1,683 → 707 1 km
-cells) Nairobi's 2020 population is **846,722** and the 2020 burden estimate
-**128,059**.
+`superres_model_report.json`). This matters: the raw bounding box labelled
+"Nairobi" carries **1,075,228 phantom people (18.7% of 5,753,529)** who live in
+Kiambu, Machakos and Kajiado. Population is summed per S2 cell — every 1 km
+pixel assigned to exactly one cell — not sampled at cell centroids: the
+centroid sample took one pixel for a ~4.3 km² cell and undercounted the county
+**5.5×** (846,722 against a zonal sum of 4,678,301).
+
+On the county-masked grid Nairobi's 2020 population is **4,673,267** and the
+2020 IPV-linked burden **257,217** — where the burden multiplies prevalence by
+the **women-15-49** population (1,493,517), not by total population. KDHS 2022
+physical IPV is measured among women 15-49, so men, children and the elderly
+are not at risk in this quantity. Multiplying by total population, the previous
+behaviour, overstated every burden by 3.13× in Nairobi.
+
+The 2030 endpoint has two population projections in the pipeline, and they do
+not agree: stage 13's super-resolution column gives **5,105,149** (women 15-49
+1,631,626, IPV-linked burden **280,987**), while stage 16 applies cluster-level
+growth factors to each S2 cell and lands on **5,011,543** (women 15-49
+1,601,626, burden **277,603**) — a **1.8%** gap. §7 quotes the stage-16 series
+because that is what the web app plots; both are kept visible rather than
+silently reconciled, since neither is a measured 2030 population.
 
 ---
 
@@ -326,13 +342,20 @@ i. **PDFM embeddings improve forecasts (both scales, both backtests).**
    re-fit of the trend.
 
 ii. **Nairobi's mental-health burden is projected, with its assumptions exposed.**
-   2021 → 2030, on the KDHS-diagnosis surface: **63,511 → 67,227 people**
-   (+5.9%); on the IPV-linked surface: **258,650 → 274,100** (+6.0%). Service
-   demand (treated): **14,862 → 15,731** (diagnosis, using the national-urban
-   treatment rate 27.8%/20.4% because KDHS suppressed Nairobi's own).
+   2021 → 2030, on the KDHS-diagnosis surface (women + men aged 15-49):
+   **117,594 → 125,091 people** (+6.4%); on the IPV-linked surface (**women
+   15-49 only**, because KDHS measures physical IPV among women and not among
+   men): **260,261 → 277,603** (+6.7%). Service demand (treated):
+   **27,582 → 29,340** (diagnosis, using the national-urban treatment rate
+   27.8%/20.4% because KDHS suppressed Nairobi's own).
    The gentle, near-flat trajectory is the *population* signal; it is **not** a
    prediction that mental-illness prevalence rises, because no Kenyan MH
    prevalence series exists to model.
+   The male IPV-linked burden is **not estimable**: there is no KDHS male
+   physical-IPV measure. The equal-rate scenario would add 252,378 people in
+   2021 (`burden_men_if_rate_equal`), which is precisely the doubling that an
+   earlier version of this report quoted as a measurement; it is excluded from
+   every headline here.
 
 iii. **The sub-county surface is weak, and says so.** S2-L12 super-resolution
    R² 0.0241 (ρ 0.25) with a documented noise floor: 9 women interviewed per

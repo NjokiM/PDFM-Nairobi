@@ -44,12 +44,16 @@ Outputs (analysis/out/):
 from __future__ import annotations
 
 import json
+import math
 import sys
 import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from denominators import (DENOMINATOR_NOTE, MEN_15_49_SHARE, WOMEN_15_49_SHARE,
+                          men_15_49, women_15_49)
 
 warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,6 +62,13 @@ DATA = ROOT / "data"
 
 YEARS = list(range(2021, 2031))
 LAMBDA_DEFAULT = 0.5
+
+# (surface name, women's rate column, men's rate column or None)
+# None means "not estimable": KDHS 2022 has no male physical-IPV measurement.
+SURFACES = (
+    ("ipv_linked", "rate_ipv_women", None),
+    ("diagnosis", "rate_dx_women", "rate_dx_men"),
+)
 SEED = 20221202
 
 
@@ -136,8 +147,11 @@ def build_rates(surf: pd.DataFrame, mh: pd.DataFrame, lam: float,
     d = d.set_index("s2_l12")
 
     # --- surface A: IPV-linked prevalence, untouched (already model-based) ---
+    # Women only. KDHS 2022 does not measure physical IPV among men, so there
+    # is deliberately NO rate_ipv_men column: inventing one (the previous
+    # behaviour, rate_ipv_men = prevalence) made burden_men identical to
+    # burden_women and doubled every headline number.
     d["rate_ipv_women"] = d["prevalence"].clip(0, 1)
-    d["rate_ipv_men"] = d["prevalence"].clip(0, 1)
 
     # --- surface B: county diagnosis rate distributed by the IPV proxy -----
     # multiplicative spatial weights centred on 1, then shrunk toward flat
@@ -232,6 +246,17 @@ def build_population_forecast(d: pd.DataFrame, fcst: pd.DataFrame, s2: pd.DataFr
     return g
 
 
+def _null_nonfinite(o):
+    """Recursively replace NaN/inf with None so the JSON stays standards-compliant."""
+    if isinstance(o, float) and not math.isfinite(o):
+        return None
+    if isinstance(o, dict):
+        return {k: _null_nonfinite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_null_nonfinite(v) for v in o]
+    return o
+
+
 def summarise(d: pd.DataFrame, g: pd.DataFrame, lam: float, county: tuple):
     w_rate, m_rate, w_treat, m_treat = county
     rows = []
@@ -240,17 +265,43 @@ def summarise(d: pd.DataFrame, g: pd.DataFrame, lam: float, county: tuple):
         if gy.empty:
             continue
         pop = gy["pop"].sum()
-        for surf, rw, rm in (("ipv_linked", "rate_ipv_women", "rate_ipv_men"),
-                             ("diagnosis", "rate_dx_women", "rate_dx_men")):
-            bw = (gy["s2_l12"].map(d[rw]) * gy["pop"]).sum()
-            bm = (gy["s2_l12"].map(d[rm]) * gy["pop"]).sum()
+        pw = women_15_49(gy["pop"])
+        pm = men_15_49(gy["pop"])
+        for surf, rw, rm in SURFACES:
+            # DENOMINATOR: the rate applies to the population it was measured
+            # on, not to total population. KDHS physical IPV is measured among
+            # women 15-49 only; multiplying by total population counted men,
+            # children and the elderly as women at risk (3.13x in Nairobi).
+            bw = (gy["s2_l12"].map(d[rw]) * pw).sum()
+            if rm is None:
+                # Not estimable: KDHS 2022 does not measure physical IPV among
+                # men, so there is no male rate to apply. The old code set
+                # rate_ipv_men = rate_ipv_women, which made burden_men equal
+                # burden_women exactly and doubled the headline. The
+                # equal-rate figure is kept as a labelled scenario, never as
+                # part of the headline total.
+                bm = None
+                bm_scenario = float((gy["s2_l12"].map(d[rw]) * pm).sum())
+                treated_men = None
+                treated_total = bw * w_treat
+            else:
+                bm = (gy["s2_l12"].map(d[rm]) * pm).sum()
+                bm_scenario = None
+                treated_men = bm * m_treat
+                treated_total = bw * w_treat + bm * m_treat
             rows.append({
-                "year": year, "surface": surf, "population": round(pop, 0),
-                "burden_women": round(bw, 0), "burden_men": round(bm, 0),
-                "burden_total": round(bw + bm, 0),
-                "treated_women": round(bw * w_treat, 0),
-                "treated_men": round(bm * m_treat, 0),
-                "treated_total": round(bw * w_treat + bm * m_treat, 0),
+                "year": year, "surface": surf,
+                "population": round(pop, 0),
+                "population_women_15_49": round(float(pw.sum()), 0),
+                "population_men_15_49": round(float(pm.sum()), 0),
+                "burden_women": round(float(bw), 0),
+                "burden_men": None if bm is None else round(float(bm), 0),
+                "burden_men_if_rate_equal": (None if bm_scenario is None
+                                             else round(bm_scenario, 0)),
+                "burden_total": round(float(bw if bm is None else bw + bm), 0),
+                "treated_women": round(float(bw * w_treat), 0),
+                "treated_men": None if treated_men is None else round(float(treated_men), 0),
+                "treated_total": round(float(treated_total), 0),
             })
     df = pd.DataFrame(rows)
     sens = {}
@@ -276,19 +327,22 @@ def main() -> int:
     out = []
     for year in YEARS:
         gy = g[g["year"] == year]
-        for surf_name, rw, rm in (("ipv_linked", "rate_ipv_women", "rate_ipv_men"),
-                                  ("diagnosis", "rate_dx_women", "rate_dx_men")):
-            for _, r in gy.iterrows():
-                pw = float(d.loc[r["s2_l12"], rw]) * r["pop"]
-                pm = float(d.loc[r["s2_l12"], rm]) * r["pop"]
+        pw = women_15_49(gy["pop"])
+        pm = men_15_49(gy["pop"])
+        for surf_name, rw, rm in SURFACES:
+            for (_, r), w_pop, m_pop in zip(gy.iterrows(), pw, pm):
+                bw = float(d.loc[r["s2_l12"], rw]) * w_pop
+                bm = (None if rm is None
+                      else float(d.loc[r["s2_l12"], rm]) * m_pop)
                 out.append({
                     "s2_l12": r["s2_l12"], "year": year, "surface": surf_name,
                     "population": r["pop"],
                     "rate_women": d.loc[r["s2_l12"], rw],
-                    "rate_men": d.loc[r["s2_l12"], rm],
-                    "burden_women": pw, "burden_men": pm,
-                    "treated_women": pw * d.loc[r["s2_l12"], "treat_women"],
-                    "treated_men": pm * d.loc[r["s2_l12"], "treat_men"],
+                    "rate_men": None if rm is None else d.loc[r["s2_l12"], rm],
+                    "burden_women": bw, "burden_men": bm,
+                    "treated_women": bw * d.loc[r["s2_l12"], "treat_women"],
+                    "treated_men": (None if bm is None
+                                    else bm * d.loc[r["s2_l12"], "treat_men"]),
                 })
     cells = pd.DataFrame(out)
     cells.to_csv(OUT / "nairobi_mh_burden_2021_2030.csv", index=False)
@@ -307,6 +361,15 @@ def main() -> int:
             "diagnosis surface distributes the Nairobi City county rate within "
             "the city using the IPV surface as a spatial PROXY (lambda="
             f"{LAMBDA_DEFAULT}); this is an assumption, not a measurement.",
+            "DENOMINATOR: burden = rate x population aged 15-49 of the sex the "
+            "rate was measured on (Kenya 2019 census Volume III Table 2.3 "
+            f"Nairobi shares: women {WOMEN_15_49_SHARE:.5f}, men "
+            f"{MEN_15_49_SHARE:.5f} of total population). Earlier versions "
+            "multiplied by TOTAL population, overstating every burden by ~3.1x.",
+            "KDHS 2022 does not measure physical IPV among men. The male "
+            "IPV-linked burden is NOT ESTIMABLE and is reported as null; "
+            "burden_men_if_rate_equal is a labelled equal-rate scenario, not a "
+            "measurement, and is excluded from burden_total.",
         ],
         "county_rates": {
             "women_pct": county[0] * 100, "men_pct": county[1] * 100,
@@ -317,7 +380,13 @@ def main() -> int:
         "sensitivity": sens,
         "by_year": summary.to_dict(orient="records"),
     }
-    (OUT / "nairobi_mh_forecast_summary.json").write_text(json.dumps(rep, indent=2))
+    rep = _null_nonfinite(rep)
+    # allow_nan=False: NaN/inf are not valid JSON and a browser's JSON.parse
+    # rejects them outright. burden_men for ipv_linked is legitimately absent,
+    # so it is emitted as null and any NEW non-finite value raises here instead
+    # of silently shipping an unparseable file.
+    (OUT / "nairobi_mh_forecast_summary.json").write_text(
+        json.dumps(rep, indent=2, allow_nan=False))
 
     log("\n=== NAIROBI MENTAL-HEALTH BURDEN FORECAST ===")
     log(summary.pivot_table(index="year", columns="surface",

@@ -59,7 +59,10 @@ feat = {
 
 # per-year burden series keyed by cell -> surface -> year -> burden
 b = burden.copy()
-b["burden"] = b["burden_women"] + b["burden_men"]
+# burden_men is null for ipv_linked (KDHS has no male IPV measurement), so a
+# plain sum would produce NaN. Treat the missing male half as zero: the
+# headline is the women-only burden, which is what is estimable.
+b["burden"] = b["burden_women"].fillna(0) + b["burden_men"].fillna(0)
 b = b.pivot_table(index="s2_l12", columns=["surface", "year"], values="burden", aggfunc="first")
 series = {}
 for cid, row in b.iterrows():
