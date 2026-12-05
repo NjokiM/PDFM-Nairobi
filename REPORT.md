@@ -189,9 +189,13 @@ noise floor exceeds its variance. This is a **data limitation, not a model failu
 and it is the single most important methodological finding for the thesis: the
 super-resolution surface must be presented with its uncertainty, not as a point map.
 
-Population accounting: Nairobi 2020 population summed once per S2 cell
-(**1,056,960**; a prior 291k double-count in a single cell was fixed), giving a
-2020 burden estimate of **167,509**.
+Population accounting: the S2 grid is **clipped to the Nairobi county polygon**
+before anything is summed (`analysis/22_admin_boundaries.py`, mask recorded in
+`superres_model_report.json`). This matters: of the 430 cells the old
+bounding-box crop labelled "Nairobi", **262 (61%) lay in Kiambu and Machakos**,
+carrying 274,820 phantom people. On the county-masked grid (1,683 → 707 1 km
+cells) Nairobi's 2020 population is **846,722** and the 2020 burden estimate
+**128,059**.
 
 ---
 
@@ -293,15 +297,15 @@ full-data 79 km.
 `pred_grid_4km.csv` (a 222 × 281 lattice at true 4,000 m spacing, masked to Kenya;
 104 points inside the Nairobi bbox), grid mean 16.65%, range 3.13%–45.77%.
 
-Against the stage-13 LightGBM surface on the same 430 S2 L12 cells:
+Against the stage-13 LightGBM surface on the same 196 county-masked S2 L12 cells:
 
 | Comparison | Value |
 |---|---|
-| Pearson r | 0.4005 |
-| Spearman ρ | 0.3441 |
-| Mean absolute difference | 0.0793 |
-| Top-decile Jaccard | 0.2647 |
-| GP mean / stage-13 mean | 0.1531 / 0.1388 |
+| Pearson r | 0.3762 |
+| Spearman ρ | 0.3339 |
+| Mean absolute difference | 0.0894 |
+| Top-decile Jaccard | 0.3793 |
+| GP mean / stage-13 mean | 0.1582 / 0.1522 |
 
 Moderate agreement is the expected outcome and is not evidence that either surface
 is wrong: the GP has **no covariates at all**, so it cannot reproduce
@@ -322,9 +326,9 @@ i. **PDFM embeddings improve forecasts (both scales, both backtests).**
    re-fit of the trend.
 
 ii. **Nairobi's mental-health burden is projected, with its assumptions exposed.**
-   2021 → 2030, on the KDHS-diagnosis surface: **85,286 → 89,619 people**
-   (+5.1%); on the IPV-linked surface: **338,951 → 356,705** (+5.2%). Service
-   demand (treated): **19,957 → 20,971** (diagnosis, using the national-urban
+   2021 → 2030, on the KDHS-diagnosis surface: **63,511 → 67,227 people**
+   (+5.9%); on the IPV-linked surface: **258,650 → 274,100** (+6.0%). Service
+   demand (treated): **14,862 → 15,731** (diagnosis, using the national-urban
    treatment rate 27.8%/20.4% because KDHS suppressed Nairobi's own).
    The gentle, near-flat trajectory is the *population* signal; it is **not** a
    prediction that mental-illness prevalence rises, because no Kenyan MH
