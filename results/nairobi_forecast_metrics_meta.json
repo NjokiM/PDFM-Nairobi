@@ -1,7 +1,8 @@
 {
   "scope": "58 Nairobi DHS clusters (complete-series subset)",
   "prevmap_run": false,
-  "prevmap_note": "PrevMap R code (analysis/data-code/code.R) not executed: R is not installed on this host. Spatial-kNN (K=10) is reported as the non-parametric spatial baseline stand-in.",
-  "n_clusters": 5,
+  "r_used": false,
+  "geostat_impl": "pure Python (gpboost 1.8.0): binomial GLMM with exponential covariance, replacing the PrevMap/R reference implementation. See analysis/out/ipv_geostat_fit.json and ipv_geostat_cv.json.",
+  "n_models": 5,
   "generated_by": "analysis/20_results_metrics.py"
 }

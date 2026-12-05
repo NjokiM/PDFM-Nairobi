@@ -210,7 +210,7 @@ def main() -> int:
                          "exponential covariance, replacing the PrevMap/R "
                          "reference implementation. See analysis/out/"
                          "ipv_geostat_fit.json and ipv_geostat_cv.json."),
-        "n_clusters": int(pooled.notna().any(axis=1).sum()),
+        "n_models": int(pooled.notna().any(axis=1).sum()),
         "generated_by": "analysis/20_results_metrics.py",
     }
     (RESULTS / "nairobi_forecast_metrics_meta.json").write_text(
