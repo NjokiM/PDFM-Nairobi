@@ -38,9 +38,10 @@ const LENSES = [
 ];
 
 async function main() {
-  const [cellsDoc, burdenDoc, facilitiesDoc, countiesDoc, metricsDoc, fit] = await Promise.all([
+  const [cellsDoc, burdenDoc, facilitiesDoc, countiesDoc, metricsDoc, fit, adminDoc] = await Promise.all([
     loadJSON("cells.json"), loadJSON("burden.json"), loadJSON("facilities.json"),
     loadJSON("counties.json"), loadJSON("metrics.json"), loadJSON("fit.json"),
+    loadJSON("nairobi_admin.json").catch(() => ({ features: [] })),
   ]);
   const cells = cellsDoc.cells;
   const series = burdenDoc.series;
@@ -48,6 +49,9 @@ async function main() {
   const proj = makeProjection({});
   const view = new MapView($("#map"), proj);
   view.setFacilities(facilitiesDoc);
+  // County + sub-county (+ ward) frame from stage 22 — county outline, sub-county
+  // lines, wards only when zoomed. Without it the cells float on empty axes.
+  view.setBoundaries(adminDoc.features ?? []);
   view.onPick = (c) => selectCell(c);
 
   let year = 2030;

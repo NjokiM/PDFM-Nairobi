@@ -11,6 +11,9 @@ export class MapView {
     this.cells = [];
     this.facilities = [];
     this.clusters = [];
+    this.boundaries = [];          // stage 22: county / sub-county / ward rings
+    this.showBoundaries = true;
+    this.showWards = true;
     this.showFacilities = true;
     this.showClusters = false;
     this.showGrid = true;
@@ -51,7 +54,47 @@ export class MapView {
   setCells(cells) { this.cells = cells; }
   setFacilities(f) { this.facilities = f; }
   setClusters(c) { this.clusters = c; }
+  setBoundaries(b) { this.boundaries = b || []; }
   setSelected(id) { this.selectedId = id; }
+
+  // Stroke a feature's polygon rings in geographic coords through the projection.
+  _strokeRings(rings) {
+    const { ctx, proj } = this;
+    for (const ring of rings) {
+      if (!ring || ring.length < 3) continue;
+      ctx.beginPath();
+      for (let i = 0; i < ring.length; i++) {
+        const [x, y] = proj.project(ring[i][0], ring[i][1]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+
+  // Boundaries by level, skipping ones entirely off-screen.
+  _drawLevel(level, style) {
+    const { ctx, proj } = this;
+    ctx.save();
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = style.width;
+    if (style.dash) ctx.setLineDash(style.dash);
+    for (const f of this.boundaries) {
+      if (f.level !== level) continue;
+      let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+      for (const ring of f.rings) {
+        for (const [lon, lat] of ring) {
+          if (lon < minx) minx = lon; if (lon > maxx) maxx = lon;
+          if (lat < miny) miny = lat; if (lat > maxy) maxy = lat;
+        }
+      }
+      const [x0, y0] = proj.project(minx, maxy);
+      const [x1, y1] = proj.project(maxx, miny);
+      if (x1 < -20 || x0 > proj.w + 20 || y1 < -20 || y0 > proj.h + 20) continue;
+      this._strokeRings(f.rings);
+    }
+    ctx.restore();
+  }
 
   pick(px, py) {
     let best = null, bestD = Infinity;
@@ -100,6 +143,14 @@ export class MapView {
       }
     }
 
+    // administrative frame, under the data: wards (when zoomed) then sub-counties
+    if (this.showBoundaries) {
+      if (this.showWards && proj.zoom > 2.2) {
+        this._drawLevel(3, { color: "rgba(140, 165, 190, 0.22)", width: 0.6 });
+      }
+      this._drawLevel(2, { color: "rgba(110, 140, 170, 0.55)", width: 1 });
+    }
+
     // cells
     for (const c of this.cells) {
       const [x, y] = proj.project(c.lon, c.lat);
@@ -113,6 +164,11 @@ export class MapView {
       ctx.beginPath();
       ctx.roundRect(x - s / 2, y - s / 2, s, s, Math.min(3, s / 4));
       ctx.fill();
+    }
+
+    // county outline on top, so the study area is unmistakable
+    if (this.showBoundaries) {
+      this._drawLevel(1, { color: "rgba(232, 192, 90, 0.9)", width: 2 });
     }
 
     // DHS clusters
