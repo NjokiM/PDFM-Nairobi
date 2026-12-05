@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>PDFM Nairobi — Mental Health Forecast Map</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="map" aria-label="Mental health map of Nairobi"></canvas>
+
+  <header id="topbar">
+    <div id="brand" title="PDFM Nairobi mental health forecast">
+      <span class="brand-mark" aria-hidden="true">◆</span>
+      <h1>PDFM<span>NBO</span></h1>
+    </div>
+
+    <div id="kpis" aria-label="City totals"></div>
+
+    <div id="actions">
+      <details id="layers-menu">
+        <summary class="icon-btn" title="Map layers" aria-label="Map layers">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M8 2 2 5.2 8 8.4l6-3.2L8 2Z"/><path d="m2 8.2 6 3.2 6-3.2"/><path d="m2 11.2 6 3.2 6-3.2"/>
+          </svg>
+        </summary>
+        <div class="menu-body">
+          <label><input type="checkbox" id="ov-facilities" checked /> MH facilities</label>
+          <label><input type="checkbox" id="ov-dhs" /> DHS clusters</label>
+          <label><input type="checkbox" id="ov-grid" checked /> S2 cells</label>
+        </div>
+      </details>
+
+      <button id="btn-help" class="icon-btn" title="Help" aria-label="Help">?</button>
+      <button id="btn-methods" class="pill-btn" title="Methods and accuracy">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M3 3.5A1.5 1.5 0 0 1 4.5 2H13v12H4.5A1.5 1.5 0 0 1 3 12.5v-9Z"/>
+          <path d="M3 11.5A1.5 1.5 0 0 1 4.5 10H13"/>
+        </svg>
+        Methods
+      </button>
+    </div>
+  </header>
+
+  <div id="yearbar">
+    <button id="year-play" class="icon-btn" title="Play year animation">▶</button>
+    <input id="year-slider" type="range" min="2021" max="2030" step="1" value="2030" aria-label="Forecast year" />
+    <span id="year-label">2030</span>
+  </div>
+
+  <nav id="toolbar" aria-label="Map lenses"></nav>
+
+  <div id="zoombar" aria-label="Zoom controls">
+    <button id="zoom-in" class="zoom-btn" title="Zoom in (+)">+</button>
+    <button id="zoom-out" class="zoom-btn" title="Zoom out (−)">−</button>
+    <button id="zoom-home" class="zoom-btn" title="Reset view (0)">⌂</button>
+  </div>
+
+  <aside id="legend" aria-label="Map legend">
+    <h2 id="legend-title">Lens</h2>
+    <div id="legend-body"></div>
+    <p id="legend-note"></p>
+    <p id="legend-credit">Design after karpathy.ai/usaciv (MIT) · PDFM embeddings + TimesFM, KDHS 2022</p>
+  </aside>
+
+  <section id="info" hidden aria-label="Cell details">
+    <button id="info-close" class="card-close" title="Close">✕</button>
+    <p class="micro">S2 CELL</p>
+    <h2 id="info-title"></h2>
+    <p id="info-sub"></p>
+    <svg id="spark" viewBox="0 0 280 90" preserveAspectRatio="none"></svg>
+    <div id="info-rows"></div>
+    <p id="info-note"></p>
+  </section>
+
+  <section id="methods" hidden aria-label="Methods" role="dialog" aria-modal="true">
+    <button id="methods-close" class="alm-close" title="Close (Esc)">✕</button>
+    <p class="micro">METHODS</p>
+    <h2>How this map was built</h2>
+    <div id="methods-body"></div>
+  </section>
+
+  <section id="help" hidden aria-label="Help">
+    <button id="help-close" class="card-close" title="Close">✕</button>
+    <p class="micro">HELP</p>
+    <h2>Reading the map</h2>
+    <div class="help-grid">
+      <span><kbd>Click</kbd></span><span>Select a cell for its forecast card</span>
+      <span><kbd>Drag</kbd></span><span>Pan the map</span>
+      <span><kbd>Wheel</kbd></span><span>Zoom in and out</span>
+      <span><kbd>+</kbd> <kbd>−</kbd></span><span>Zoom from the keyboard</span>
+      <span><kbd>0</kbd></span><span>Reset view</span>
+      <span><kbd>1</kbd>–<kbd>5</kbd></span><span>Switch lens from the toolbar</span>
+      <span><kbd>Space</kbd></span><span>Play the year animation</span>
+      <span><kbd>Esc</kbd></span><span>Close panels</span>
+    </div>
+    <p class="help-note">
+      IPV prevalence is a geostatistical surface (binomial spatial GLMM) fitted to KDHS 2022
+      clusters; mental-health burden is forecast 2021–2030 with TimesFM + PDFM embeddings.
+      A cell with no measurement is drawn as unknown; it is never treated as zero.
+    </p>
+  </section>
+
+  <div id="tooltip" hidden></div>
+  <div id="toast" hidden role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
