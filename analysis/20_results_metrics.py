@@ -23,10 +23,10 @@ metrics computed (RMSE, MAE vs baseline); compare with baseline spatial model
                              nearest clusters' historical mean (a
                              non-parametric spatial smoother).
       - ARIMA(1,1,1)       : the paper's fully-supervised baseline.
-  * PrevMap (analysis/data-code/code.R) is the reference spatial model but it
-    needs R + the PrevMap/spatstat stack, which is NOT installed on this host
-    (`which R` -> nothing). The Spatial-kNN row is the documented stand-in and
-    REPORT.md says so. No claim of a PrevMap run is made anywhere.
+  * The spatial reference model (analysis/data-code/code.R's binomial GLMM
+    with exponential covariance, written for PrevMap/R) is implemented in
+    pure Python with gpboost 1.8.0: see analysis/out/ipv_geostat_fit.json
+    and ipv_geostat_cv.json. No R is executed anywhere in this pipeline.
 
 Inputs are the cached model outputs from analysis/12_kenya_forecasting.py, so
 this stage is instant and does not touch torch.
@@ -205,9 +205,11 @@ def main() -> int:
     meta = {
         "scope": "58 Nairobi DHS clusters (complete-series subset)",
         "prevmap_run": False,
-        "prevmap_note": ("PrevMap R code (analysis/data-code/code.R) not executed: "
-                         "R is not installed on this host. Spatial-kNN (K=10) is "
-                         "reported as the non-parametric spatial baseline stand-in."),
+        "r_used": False,
+        "geostat_impl": ("pure Python (gpboost 1.8.0): binomial GLMM with "
+                         "exponential covariance, replacing the PrevMap/R "
+                         "reference implementation. See analysis/out/"
+                         "ipv_geostat_fit.json and ipv_geostat_cv.json."),
         "n_clusters": int(pooled.notna().any(axis=1).sum()),
         "generated_by": "analysis/20_results_metrics.py",
     }
