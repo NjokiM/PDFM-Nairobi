@@ -6,3 +6,6 @@ __pycache__/
 analysis/out/trends_cache/
 analysis/out/_cache/
 data/raw/
+analysis/cache/
+analysis/out/*_rerun.log
+analysis/out/*.npy

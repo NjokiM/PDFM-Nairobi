@@ -1,0 +1,59 @@
+{
+  "county_features": 1,
+  "subcounty_features": 17,
+  "ward_features": 84,
+  "county_area_km2": 707.97,
+  "published_county_area_km2": 696.1,
+  "county_area_delta_pct": 1.7,
+  "subcounty_centroids_inside_county": 17,
+  "wards_inside_county": 84,
+  "dhs_clusters_in_panel": 58,
+  "dhs_clusters_inside_county": 58,
+  "subcounty_names": [
+    "Dagoretti",
+    "Embakasi Central",
+    "Embakasi East",
+    "Embakasi North",
+    "Embakasi South",
+    "Embakasi West",
+    "Kamukunji",
+    "Kasarani",
+    "Kibra",
+    "Kilimani",
+    "Langata",
+    "Makadara",
+    "Mathare",
+    "Roysambu",
+    "Ruaraka",
+    "Starehe",
+    "Westlands"
+  ],
+  "sources": {
+    "adm1_adm2": "OCHA/HDX COD-AB Kenya v01 (IEBC), CC BY-IGO",
+    "adm3_wards": "FAO Kenya / IEBC wards 2016 (PDF digitisation), CC BY"
+  },
+  "caveats": [
+    "Ward layer is a 2016 PDF digitisation and carries 84 of Nairobi's 85 wards; treat it as supplementary, not authoritative.",
+    "COD-AB adm2 units are constituencies, which coincide with the 17 Nairobi sub-counties in name and extent.",
+    "Boundaries are for analysis/display; they are not a legal cadastre.",
+    "2 ward polygon(s) were clipped to the county boundary because the source layer digitised them outside it (see ward_source_spill); the worst is a phantom ~57 km2 'Makongeni' reaching -1.05 deg S."
+  ],
+  "checks": "PASS",
+  "failures": [],
+  "ward_source_spill": [
+    {
+      "ward": "Makongeni",
+      "parent": "Nairobi",
+      "area_raw_km2": 57.32,
+      "area_clipped_km2": 2.42,
+      "pct_outside_county": 95.8
+    },
+    {
+      "ward": "Mwiki",
+      "parent": "Nairobi",
+      "area_raw_km2": 16.86,
+      "area_clipped_km2": 15.76,
+      "pct_outside_county": 6.5
+    }
+  ]
+}
