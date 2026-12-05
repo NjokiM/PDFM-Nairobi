@@ -129,3 +129,35 @@ PDTimesFM forecast (growth factor was hardcoded 1.0 before this stage).
   ("residence"/"Urban"), not `characteristic`.
 - Nairobi MH burden 2021→2030: diagnosis 85,286→89,619; ipv_linked
   338,951→356,705; treated 19,957→20,971.
+
+## Administrative boundaries + the 61% grid lie (2026-12-05)
+
+- `analysis/22_admin_boundaries.py` (NEW) → `analysis/out/nairobi_admin.geojson`
+  (3 levels: 1 county, 17 sub-counties, 85 wards) + `nairobi_admin_report.json`.
+  Also writes the webapp copy `webapp/data/nairobi_admin.json` (simplified).
+- `analysis/tests/verify_admin_boundaries.py` (NEW): independent re-parse of the
+  geojson, **28 checks, 0 failed**. It does NOT import stage 22.
+- **The finding that matters:** adding the county polygon exposed that
+  **262 of the 430 "Nairobi" S2 L12 cells (61%) lie outside Nairobi county** —
+  274,820 of 1,056,960 people and 51,326 of the 182,989 burden were Kiambu /
+  Machakos spillover from a bbox-cropped grid. Stage 13 now masks the 1 km grid
+  to the county polygon before clustering (`grid_mask` recorded in
+  `superres_model_report.json`): 1,683 → 707 cells kept, 976 removed.
+- Corrected Nairobi totals (S2 L12, county-masked):
+  pop 2020 846,722 → 2030 924,972; burden 2020 128,059 → 2030 139,894.
+  Previous unmasked webapp totals were pop 1,056,961 / burden 182,988.
+- **Ward-layer defect:** the FAO ward layer ships "Makongeni" as a 57.32 km²
+  polygon reaching -1.0486°S (it is ~1 km² in Makadara). `clip_wards()`
+  intersects wards with the county and flags >2% loss; `ward_source_spill`
+  records Makongeni 57.32→2.42 km² (95.8% outside), Mwiki 16.86→15.76 (6.5%).
+  The ward layer is a 2016 PDF digitisation — supplementary, not authoritative.
+- `analysis/admin_plot.py` (NEW): shared `draw_admin()` / `frame_admin()` used by
+  stages 13 and 18. Label placement uses `Text.get_window_extent` (NOT
+  `Annotation.get_window_extent`, which includes the leader arrow and collides
+  with everything); `frame_admin()` must run BEFORE `draw_admin()` because
+  placement needs final display coords. 15/17 sub-county labels place;
+  Embakasi North gets a leader line.
+- Downstream re-runs after the mask: 13 → 16 → 20_geostat → 21. Webapp
+  `cells.json` is now 196 cells (was 430), totals corrected.
+- `analysis/cache/`, `analysis/out/*_rerun.log`, `analysis/out/*.npy` are now
+  gitignored (the admin cache alone is 69 MB).

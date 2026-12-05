@@ -8,6 +8,14 @@
     "pdfm_embeddings": 330
   },
   "n_train": 1691,
+  "grid_mask": {
+    "applied": true,
+    "cells_before": 1683,
+    "cells_inside": 707,
+    "cells_outside_removed": 976,
+    "source": "analysis/out/nairobi_admin.geojson (stage 22)",
+    "cells_after": 707
+  },
   "spatial_cv": {
     "cv": "GroupKFold(5) by adm1name (county-blocked)",
     "objective": "weighted L2 on the proportion, weight = women interviewed",
@@ -43,15 +51,15 @@
   },
   "grid": {
     "step_km": 1.0,
-    "cells": 1683,
+    "cells": 707,
     "s2_level": 12,
-    "s2_cells": 430
+    "s2_cells": 196
   },
-  "nairobi_prevalence_mean": 0.1388,
-  "nairobi_prevalence_p90": 0.2672,
-  "nairobi_pop_2020": 1056960.0,
-  "nairobi_pop_2030": 1154639.0,
+  "nairobi_prevalence_mean": 0.1522,
+  "nairobi_prevalence_p90": 0.3436,
+  "nairobi_pop_2020": 846722.0,
+  "nairobi_pop_2030": 924972.0,
   "growth_factor_2030": 1.0924,
-  "burden_2020": 167509.0,
-  "burden_2030": 182989.0
+  "burden_2020": 128059.0,
+  "burden_2030": 139894.0
 }

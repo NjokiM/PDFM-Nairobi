@@ -208,6 +208,22 @@ def sample_pop(tif_name, lat, lon):
 
 
 # --------------------------------------------------------------------------- #
+def county_polygon():
+    """Nairobi county polygon from stage 22, or None if that stage has not run.
+
+    Stage 22 is optional here: without the boundary file the grid stays on the
+    raw bbox and the report says so, rather than the stage failing.
+    """
+    gj = OUT / "nairobi_admin.geojson"
+    if not gj.exists():
+        log("   !! nairobi_admin.geojson missing -> grid NOT masked to the county "
+            "(run 22_admin_boundaries.py first)")
+        return None
+    import geopandas as gpd
+    g = gpd.read_file(gj)
+    return g[g["level"] == 1].geometry.iloc[0]
+
+
 def main() -> int:
     X, y, n, covs = load_training()
     log("[1/5] county-blocked cross-validation ...")
@@ -234,6 +250,28 @@ def main() -> int:
     grid["s2_l12"] = s2_tokens(grid.lat.values, grid.lon.values)
     log(f"   prevalence: mean={grid.prevalence.mean():.4f} "
         f"p90={grid.prevalence.quantile(.9):.4f} max={grid.prevalence.max():.4f}")
+
+    # The grid is built on a rectangle that is larger than Nairobi county, so
+    # without this mask ~60% of the cells (and ~26% of the population) belong to
+    # Kiambu, Machakos and Kajiado and every "Nairobi" total is inflated. Mask
+    # to the real administrative polygon before any aggregation.
+    log("[4b/5] masking the grid to the Nairobi county polygon ...")
+    poly = county_polygon()
+    grid_mask = {"applied": False, "cells_before": int(len(grid))}
+    if poly is not None:
+        from shapely import contains_xy
+        inside = contains_xy(poly, grid.lon.to_numpy(), grid.lat.to_numpy())
+        grid_mask.update({
+            "applied": True,
+            "cells_before": int(len(grid)),
+            "cells_inside": int(inside.sum()),
+            "cells_outside_removed": int((~inside).sum()),
+            "source": "analysis/out/nairobi_admin.geojson (stage 22)",
+        })
+        grid = grid[inside].reset_index(drop=True)
+        log(f"   kept {len(grid)}/{grid_mask['cells_before']} 1km cells inside the "
+            f"county ({100 * len(grid) / grid_mask['cells_before']:.0f}%)")
+    grid_mask["cells_after"] = int(len(grid))
 
     log("[5/5] aggregating to S2 level-12 ...")
     agg = (grid.groupby("s2_l12")
@@ -281,6 +319,7 @@ def main() -> int:
                      "ipv_strata": len([c for c in covs if c in IPV_STRATA]),
                      "pdfm_embeddings": len(FEATURES)},
         "n_train": int(len(X)),
+        "grid_mask": grid_mask,
         "spatial_cv": rep,
         "top_features": imp.head(15).to_dict(),
         "grid": {"step_km": 1.0, "cells": int(len(grid)), "s2_level": 12,
@@ -301,19 +340,24 @@ def main() -> int:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        fig, ax = plt.subplots(1, 2, figsize=(13, 5.6))
+        from admin_plot import draw_admin, frame_admin
+        fig, ax = plt.subplots(1, 2, figsize=(13, 6.2))
         for a, (col, ttl) in zip(ax, [("prevalence", "IPV prevalence (KDHS 2022)"),
                                       ("burden_2030", "Projected burden 2030 (persons)")]):
             sc = a.scatter(agg.lon, agg.lat, c=agg[col], s=13, cmap="inferno",
-                           marker="s", linewidths=0)
+                           marker="s", linewidths=0, zorder=3)
+            frame_admin(a)         # clip the view FIRST: label placement
+            draw_admin(a)          # uses display coords, so the extent must be final
             a.set_title(ttl)
             a.set_xlabel("lon")
             a.set_ylabel("lat")
             a.set_aspect("equal")
-            fig.colorbar(sc, ax=a, shrink=.8)
+            fig.colorbar(sc, ax=a, shrink=.8,
+                         label=("prevalence (proportion of women)"
+                                if col == "prevalence" else "persons (2030)"))
         fig.suptitle("Nairobi super-resolution (S2 level-12): mental-health-linked outcome")
         fig.tight_layout()
-        fig.savefig(OUT / "nairobi_mh_map.png", dpi=140)
+        fig.savefig(OUT / "nairobi_mh_map.png", dpi=150)
         print(f"wrote {OUT/'nairobi_mh_map.png'}")
     except Exception as e:
         print("plot skipped:", e)
