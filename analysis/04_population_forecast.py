@@ -35,6 +35,7 @@ HONESTY NOTES (carry these into the report)
 """
 from __future__ import annotations
 
+import gc
 import json
 import subprocess
 import sys
@@ -56,7 +57,7 @@ EMB = OUT / "embeddings_kenya.npy"
 # from disk avoids a HuggingFace fetch that stalls for minutes on a slow link.
 CKPT = ROOT / "models" / "timesfm-1.0-200m-pytorch" / "torch_model.ckpt"
 HF_REPO = "google/timesfm-1.0-200m-pytorch"
-FORECAST_CHUNK = 256            # rows per model.forecast() call (8 GB RAM box)
+FORECAST_CHUNK = 64             # rows per call - 8 GB box, OOM reaper kills bigger runs
 
 YEARS = list(range(2000, 2021))
 DHS_EPOCHS = [2000, 2005, 2010, 2015, 2020]
@@ -221,6 +222,12 @@ def get_timesfm():
     else:
         checkpoint = timesfm.TimesFmCheckpoint(huggingface_repo_id=HF_REPO)
         src = f"hf:{HF_REPO}"
+    try:
+        import torch
+        torch.set_num_threads(2)
+        print(f"[ok] torch threads = {torch.get_num_threads()}")
+    except Exception:
+        pass
     t0 = time.time()
     _MODEL = timesfm.TimesFm(hparams=hparams, checkpoint=checkpoint)
     print(f"[ok] TimesFM loaded in {time.time()-t0:.1f}s (cpu, 1.0-200m, {src})",
@@ -236,8 +243,12 @@ def timesfm_forecast(series: np.ndarray, horizon: int) -> np.ndarray:
     for a in range(0, series.shape[0], FORECAST_CHUNK):
         b = min(a + FORECAST_CHUNK, series.shape[0])
         inputs = [row.astype(np.float32) for row in series[a:b]]
+        gc.collect()   # the 8 GB box OOM-kills long inference runs otherwise
         point, _ = model.forecast(inputs, freq=[0] * len(inputs), normalize=True)
-        out[a:b] = np.asarray(point[:, :horizon], dtype=float)
+        # TimesFM extrapolates noise on tiny clusters and can emit negative
+        # populations (75 cells, 30 clusters here). Clip now: a negative base
+        # forecast turns log1p() into NaN and poisons the whole correction.
+        out[a:b] = np.clip(np.asarray(point[:, :horizon], dtype=float), 0, None)
         print(f"     forecast rows {b}/{series.shape[0]} ({time.time()-t0:.0f}s)",
               flush=True)
     return out
@@ -255,15 +266,27 @@ def metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     yt, yp = yt[ok], yp[ok]
     if yt.size < 2:
         return {"n": int(yt.size)}
+    # MAPE is meaningless across a 1..100,000 range of rural-to-urban cluster
+    # sizes: a 3-person cluster with a 40-person error contributes 1200%. Report
+    # it only where the truth is at least MAPE_FLOOR people, plus sMAPE which is
+    # bounded and behaves at both ends of the range.
+    MAPE_FLOOR = 500.0
+    big = yt >= MAPE_FLOOR
     eps = 1e-9
+    mape = (round(float(np.mean(np.abs((yt[big] - yp[big]) / yt[big]))), 4)
+            if big.sum() else None)
+    smape = float(np.mean(2 * np.abs(yp - yt) / np.clip(np.abs(yt) + np.abs(yp), eps, None)))
     return {
         "n": int(yt.size),
         "MAE": round(float(skm.mean_absolute_error(yt, yp)), 3),
         "RMSE": round(float(np.sqrt(skm.mean_squared_error(yt, yp))), 3),
         "R2": round(float(skm.r2_score(yt, yp)), 4),
         "R2_log": round(float(skm.r2_score(np.log1p(np.clip(yt, 0, None)),
-                                          np.log1p(np.clip(yp, 0, None)))), 4),
-        "MAPE": round(float(np.mean(np.abs((yt - yp) / np.clip(np.abs(yt), eps, None)))), 4),
+                                           np.log1p(np.clip(yp, 0, None)))), 4),
+        "MAPE": mape,
+        "MAPE_floor_people": MAPE_FLOOR,
+        "MAPE_n": int(big.sum()),
+        "sMAPE": round(smape, 4),
     }
 
 
@@ -293,12 +316,15 @@ def pdtfm_loyo(emb: np.ndarray, base: np.ndarray, truth: np.ndarray,
         Xtr = np.vstack(Xtr)
         ytr = np.concatenate(ytr)
 
+        print(f"     LOYO hold {hold}: fit on {Xtr.shape}", flush=True)
         model = lgb.LGBMRegressor(
             n_estimators=300, learning_rate=0.05, num_leaves=31,
             min_child_samples=20, subsample=0.9, colsample_bytree=0.8,
             random_state=42, verbose=-1,
         )
+        t0 = time.time()
         model.fit(Xtr, ytr)
+        print(f"     LOYO hold {hold}: fit done {time.time()-t0:.1f}s", flush=True)
 
         level = base[:, hold]
         Xte = np.column_stack([emb, level, np.log1p(np.clip(level, 0, None))])
@@ -310,7 +336,16 @@ def pdtfm_loyo(emb: np.ndarray, base: np.ndarray, truth: np.ndarray,
 # ---------------------------------------------------------------------------
 # 7. main
 # ---------------------------------------------------------------------------
-def main() -> int:
+def main(stage: str) -> int:
+    if stage == "a":
+        return main_a()
+    if stage == "b":
+        return main_b()
+    print("usage: 04_population_forecast.py --stage a|b", file=sys.stderr)
+    return 2
+
+def main_a() -> int:
+    """STAGE A - torch only: sample, calibrate, TimesFM eval + prod forecasts."""
     panel = pd.read_parquet(PANEL)
     if len(panel) != 1691:
         print(f"FATAL: panel has {len(panel)} clusters, expected 1691", file=sys.stderr)
@@ -319,13 +354,15 @@ def main() -> int:
         print(f"FATAL: missing embeddings {EMB}", file=sys.stderr)
         return 1
 
-    print(f"[..] {len(panel)} clusters, {len(YEARS)} years ({YEARS[0]}-{YEARS[-1]})")
+    print(f"[A] {len(panel)} clusters, {len(YEARS)} years ({YEARS[0]}-{YEARS[-1]})",
+          flush=True)
     ensure_rasters()
     wp = sample_series(panel)
     val = validate(wp, panel)
     for y, d in val["per_epoch"].items():
         print(f"     {y}: r={d['pearson_r']:.3f} "
-              f"median DHS/WP={d['median_dhs_over_worldpop']:.3f} (n={d['n']})")
+              f"median DHS/WP={d['median_dhs_over_worldpop']:.3f} (n={d['n']})",
+              flush=True)
 
     cal, scale = calibrate(wp, panel)
 
@@ -335,37 +372,65 @@ def main() -> int:
     wide.insert(1, "county", panel["adm1name"].to_numpy() if "adm1name" in panel.columns
                 else panel["ADM1NAME"].to_numpy())
     wide.to_csv(OUT / "pop_series_clusters.csv", index=False)
-    print(f"[ok] wrote pop_series_clusters.csv ({wide.shape[0]} x {wide.shape[1]})")
+    print(f"[ok] wrote pop_series_clusters.csv ({wide.shape[0]} x {wide.shape[1]})",
+          flush=True)
 
     # ---- TimesFM evaluation: train 2000..2017 -> predict 2018..2020 ----
     i_split = YEARS.index(EVAL_TRAIN_END) + 1
     eval_years = YEARS[i_split:]
-    print(f"[..] eval: train {YEARS[0]}-{EVAL_TRAIN_END}, predict {eval_years}")
+    print(f"[A] eval: train {YEARS[0]}-{EVAL_TRAIN_END}, predict {eval_years}",
+          flush=True)
     tf_eval = timesfm_forecast(cal[:, :i_split], horizon=len(eval_years))
     truth_eval = cal[:, i_split:]
-
     m_tf_eval = metrics(truth_eval, tf_eval)
-    print(f"     TimesFM   {m_tf_eval}")
+    print(f"     TimesFM   {m_tf_eval}", flush=True)
+    np.save(OUT / "pop_tf_eval.npy", tf_eval)
+    np.save(OUT / "pop_truth_eval.npy", truth_eval)
 
+    # ---- production: train 2000..2020 -> forecast 2021..2025 ----
+    print(f"[A] prod: train {YEARS[0]}-{YEARS[-1]}, forecast {PROD_FORECAST_YEARS}",
+          flush=True)
+    tf_prod = timesfm_forecast(cal, horizon=len(PROD_FORECAST_YEARS))
+    np.save(OUT / "pop_tf_prod.npy", tf_prod)
+    print("[A] done - torch handed off to stage B", flush=True)
+
+    (OUT / "pop_validation.json").write_text(json.dumps({
+        "validation_vs_dhs": val,
+        "scale_factor": {"median": round(float(np.median(scale)), 4),
+                         "p5": round(float(np.percentile(scale, 5)), 4),
+                         "p95": round(float(np.percentile(scale, 95)), 4)},
+        "metrics_eval_TimesFM": m_tf_eval,
+        "eval": {"train": [YEARS[0], EVAL_TRAIN_END], "predict": eval_years},
+    }, indent=2))
+    return 0
+
+def main_b() -> int:
+    """STAGE B - lightgbm only: LOYO eval correction + prod correction + outputs."""
+    panel = pd.read_parquet(PANEL)
     emb = np.load(EMB)
     if emb.shape[0] != len(panel):
         print(f"FATAL: embeddings {emb.shape} do not match {len(panel)} clusters",
               file=sys.stderr)
         return 1
+    tf_eval = np.load(OUT / "pop_tf_eval.npy")
+    truth_eval = np.load(OUT / "pop_truth_eval.npy")
+    tf_prod = np.load(OUT / "pop_tf_prod.npy")
+    i_split = YEARS.index(EVAL_TRAIN_END) + 1
+    eval_years = YEARS[i_split:]
+    val = json.loads((OUT / "pop_validation.json").read_text())
+
+    print(f"[B] PDTimesFM LOYO over {eval_years}", flush=True)
     pd_eval, m_pd_eval = pdtfm_loyo(emb, tf_eval, truth_eval, eval_years)
-    print(f"     PDTimesFM {m_pd_eval}")
+    print(f"     PDTimesFM {m_pd_eval}", flush=True)
 
-    # ---- production: train 2000..2020 -> forecast 2021..2025 ----
-    print(f"[..] prod: train {YEARS[0]}-{YEARS[-1]}, forecast {PROD_FORECAST_YEARS}")
-    tf_prod = timesfm_forecast(cal, horizon=len(PROD_FORECAST_YEARS))
-
-    # Error correction for production, trained on the eval-window residuals.
+    # ---- production correction, trained on the eval-window residuals ----
     import lightgbm as lgb
     Xtr, ytr = [], []
-    for i in range(eval_years.__len__()):
+    for i in range(len(eval_years)):
         level = tf_eval[:, i]
         Xtr.append(np.column_stack([emb, level, np.log1p(np.clip(level, 0, None))]))
         ytr.append(truth_eval[:, i] - tf_eval[:, i])
+    print(f"[B] fitting production correction on {np.vstack(Xtr).shape}", flush=True)
     corr = lgb.LGBMRegressor(
         n_estimators=300, learning_rate=0.05, num_leaves=31, min_child_samples=20,
         subsample=0.9, colsample_bytree=0.8, random_state=42, verbose=-1,
@@ -376,21 +441,22 @@ def main() -> int:
                              np.log1p(np.clip(tf_prod[:, i], 0, None))])), 0, None)
         for i in range(len(PROD_FORECAST_YEARS))
     ])
+    print("[B] production correction done", flush=True)
 
     # ---- long output: place, year, population, timesfm_forecast, pdtimesfm_forecast ----
-    county = (panel["adm1name"] if "adm1name" in panel.columns
-              else panel["ADM1NAME"]).to_numpy()
+    wide = pd.read_csv(OUT / "pop_series_clusters.csv")
+    cal = wide[[str(y) for y in YEARS]].to_numpy(dtype=float)
+    county = wide["county"].to_numpy()
     lat = panel["LATNUM"].to_numpy()
     lon = panel["LONGNUM"].to_numpy()
     rows = []
     for i in range(len(panel)):
         for j, y in enumerate(YEARS):
-            obs = cal[i, j]
             tf_v = pd_v = np.nan
             if y in eval_years:
                 k = eval_years.index(y)
                 tf_v, pd_v = tf_eval[i, k], pd_eval[i, k]
-            rows.append((panel["DHSCLUST"].iat[i], y, obs, tf_v, pd_v,
+            rows.append((panel["DHSCLUST"].iat[i], y, cal[i, j], tf_v, pd_v,
                          county[i], lat[i], lon[i]))
         for k, y in enumerate(PROD_FORECAST_YEARS):
             rows.append((panel["DHSCLUST"].iat[i], y, np.nan,
@@ -401,14 +467,15 @@ def main() -> int:
         "county", "lat", "lon"])
     fc["is_nairobi"] = fc["county"] == "Nairobi"
     fc.to_csv(OUT / "pop_forecast.csv", index=False)
-    print(f"[ok] wrote pop_forecast.csv ({len(fc)} rows, {fc.place.nunique()} places)")
+    print(f"[ok] wrote pop_forecast.csv ({len(fc)} rows, {fc.place.nunique()} places)",
+          flush=True)
 
     # ---- county rollup (sum of cluster forecasts) ----
     roll = (fc[fc.year.isin(PROD_FORECAST_YEARS)]
             .groupby(["county", "year"], as_index=False)
             [["timesfm_forecast", "pdtimesfm_forecast"]].sum())
     roll.to_csv(OUT / "pop_forecast_county.csv", index=False)
-    print(f"[ok] wrote pop_forecast_county.csv ({len(roll)} county-years)")
+    print(f"[ok] wrote pop_forecast_county.csv ({len(roll)} county-years)", flush=True)
 
     # ---- metrics json ----
     payload = {
@@ -417,20 +484,25 @@ def main() -> int:
         "calibration": ("per-cluster median(DHS/WorldPop) over the five DHS epochs, "
                         f"clipped to {SCALE_CLIP}"),
         "years_observed": [YEARS[0], YEARS[-1]],
-        "eval": {"train": [YEARS[0], EVAL_TRAIN_END], "predict": eval_years},
-        "metrics_eval": {"TimesFM": m_tf_eval, "PDTimesFM": m_pd_eval},
+        "eval": val["eval"],
+        "metrics_eval": {"TimesFM": val["metrics_eval_TimesFM"],
+                         "PDTimesFM": m_pd_eval},
         "metrics_eval_note": (
             "PDTimesFM scored leave-one-year-out across the 3 eval years; TimesFM is a "
             "single forward forecast from 2000-2017. Not a like-for-like split - read "
             "the PDTimesFM numbers as 'does the correction help at all', not as a "
-            "headline accuracy claim."),
+            "headline accuracy claim. The correction receives the base forecast level "
+            "as a feature, so a high R2 partly measures bias calibration on clusters "
+            "already seen in training, not skill at unseen places. The honest test of "
+            "the recipe is analysis/10_benchmark_validation.py on Google's US "
+            "unemployment benchmark."),
+        "metrics_note_mape": (
+            "MAPE is reported only for clusters with >= 500 people (MAPE_n); the "
+            "unfiltered version is dominated by near-zero denominators and is not "
+            "informative. sMAPE is bounded and is the comparable figure."),
         "production_forecast_years": PROD_FORECAST_YEARS,
-        "validation_vs_dhs": val,
-        "scale_factor": {
-            "median": round(float(np.median(scale)), 4),
-            "p5": round(float(np.percentile(scale, 5)), 4),
-            "p95": round(float(np.percentile(scale, 95)), 4),
-        },
+        "validation_vs_dhs": val["validation_vs_dhs"],
+        "scale_factor": val["scale_factor"],
         "limitations": [
             "WorldPop is modelled population, not a census; the growth shape is its own.",
             "Cluster coordinates are displaced by DHS, so epoch correlation is ~0.89 not 1.0.",
@@ -441,13 +513,23 @@ def main() -> int:
         ],
     }
     (OUT / "pop_forecast_metrics.json").write_text(json.dumps(payload, indent=2))
-    print("[ok] wrote pop_forecast_metrics.json")
+    print("[ok] wrote pop_forecast_metrics.json", flush=True)
 
     nai = roll[roll.county == "Nairobi"].set_index("year")
     print("\n--- Nairobi cluster-forecast population (sum of 58 clusters) ---")
     print(nai[["timesfm_forecast", "pdtimesfm_forecast"]].round(0).to_string())
     return 0
 
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import traceback
+
+    _stage = "a"
+    if "--stage" in sys.argv:
+        _stage = sys.argv[sys.argv.index("--stage") + 1]
+    try:
+        raise SystemExit(main(_stage))
+    except SystemExit:
+        raise
+    except BaseException:
+        traceback.print_exc()
+        raise SystemExit(1)

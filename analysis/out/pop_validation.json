@@ -1,0 +1,70 @@
+{
+  "validation_vs_dhs": {
+    "sample_statistic": "3x3 cell mean",
+    "per_epoch": {
+      "2000": {
+        "n": 1684,
+        "pearson_r": 0.881,
+        "median_dhs_over_worldpop": 0.883,
+        "dhs_sum": 1213770.6,
+        "worldpop_sum": 1591446.2
+      },
+      "2005": {
+        "n": 1684,
+        "pearson_r": 0.8802,
+        "median_dhs_over_worldpop": 0.8743,
+        "dhs_sum": 1381237.7,
+        "worldpop_sum": 1881343.7
+      },
+      "2010": {
+        "n": 1684,
+        "pearson_r": 0.8801,
+        "median_dhs_over_worldpop": 0.8691,
+        "dhs_sum": 1575871.7,
+        "worldpop_sum": 2187109.7
+      },
+      "2015": {
+        "n": 1684,
+        "pearson_r": 0.8795,
+        "median_dhs_over_worldpop": 0.877,
+        "dhs_sum": 1799488.5,
+        "worldpop_sum": 2517879.0
+      },
+      "2020": {
+        "n": 1685,
+        "pearson_r": 0.8889,
+        "median_dhs_over_worldpop": 0.9062,
+        "dhs_sum": 1992187.8,
+        "worldpop_sum": 2821854.6
+      }
+    },
+    "note": "DHS displaces cluster coordinates (2 km urban / 10 km rural), so a single raster cell cannot reproduce them exactly; correlation is the useful signal, the median ratio is the level offset."
+  },
+  "scale_factor": {
+    "median": 0.8823,
+    "p5": 0.25,
+    "p95": 1.9624
+  },
+  "metrics_eval_TimesFM": {
+    "n": 5073,
+    "MAE": 472.959,
+    "RMSE": 1796.744,
+    "R2": 0.6513,
+    "R2_log": 0.7032,
+    "MAPE": 0.2735,
+    "MAPE_floor_people": 500.0,
+    "MAPE_n": 2224,
+    "sMAPE": 0.3331
+  },
+  "eval": {
+    "train": [
+      2000,
+      2017
+    ],
+    "predict": [
+      2018,
+      2019,
+      2020
+    ]
+  }
+}
