@@ -1,0 +1,122 @@
+{
+  "cv": "GroupKFold(5) by adm1name (county-blocked, extrapolation)",
+  "mode": "county",
+  "n_scored": 1691,
+  "geostat_gp": {
+    "n": 1691,
+    "MAE": 0.1264,
+    "RMSE": 0.1569,
+    "R2": -0.0413,
+    "spearman_rho": 0.1151,
+    "MAE_predict_mean": 0.1243,
+    "R2_predict_mean": -0.0045
+  },
+  "spatial_knn": {
+    "n": 1691,
+    "MAE": 0.1309,
+    "RMSE": 0.1639,
+    "R2": -0.1369,
+    "spearman_rho": 0.0875,
+    "MAE_predict_mean": 0.1243,
+    "R2_predict_mean": -0.0045
+  },
+  "geostat_mae": 0.1264,
+  "geostat_r2": -0.0413,
+  "geostat_rho": 0.1151,
+  "knn_mae": 0.1309,
+  "knn_r2": -0.1369,
+  "knn_rho": 0.0875,
+  "mean_baseline_mae": 0.1243,
+  "mean_baseline_r2": -0.0045,
+  "delta": {
+    "MAE_gp_minus_knn": -0.0045,
+    "R2_gp_minus_knn": 0.0956,
+    "MAE_gp_minus_mean_baseline": 0.0021
+  },
+  "beats_knn": true,
+  "beats_mean_baseline": false,
+  "verdict": "geostat GP beats the spatial-kNN smoother but does NOT beat the intercept-only baseline -> no usable spatial signal in this CV design",
+  "by_design": {
+    "county": {
+      "cv": "GroupKFold(5) by adm1name (county-blocked, extrapolation)",
+      "mode": "county",
+      "n_scored": 1691,
+      "geostat_gp": {
+        "n": 1691,
+        "MAE": 0.1264,
+        "RMSE": 0.1569,
+        "R2": -0.0413,
+        "spearman_rho": 0.1151,
+        "MAE_predict_mean": 0.1243,
+        "R2_predict_mean": -0.0045
+      },
+      "spatial_knn": {
+        "n": 1691,
+        "MAE": 0.1309,
+        "RMSE": 0.1639,
+        "R2": -0.1369,
+        "spearman_rho": 0.0875,
+        "MAE_predict_mean": 0.1243,
+        "R2_predict_mean": -0.0045
+      },
+      "geostat_mae": 0.1264,
+      "geostat_r2": -0.0413,
+      "geostat_rho": 0.1151,
+      "knn_mae": 0.1309,
+      "knn_r2": -0.1369,
+      "knn_rho": 0.0875,
+      "mean_baseline_mae": 0.1243,
+      "mean_baseline_r2": -0.0045,
+      "delta": {
+        "MAE_gp_minus_knn": -0.0045,
+        "R2_gp_minus_knn": 0.0956,
+        "MAE_gp_minus_mean_baseline": 0.0021
+      },
+      "beats_knn": true,
+      "beats_mean_baseline": false,
+      "verdict": "geostat GP beats the spatial-kNN smoother but does NOT beat the intercept-only baseline -> no usable spatial signal in this CV design"
+    },
+    "random": {
+      "cv": "KFold(5, shuffle, seed=20221202) (interpolation, PrevMap-like task)",
+      "mode": "random",
+      "n_scored": 1691,
+      "geostat_gp": {
+        "n": 1691,
+        "MAE": 0.1126,
+        "RMSE": 0.1419,
+        "R2": 0.1483,
+        "spearman_rho": 0.3808,
+        "MAE_predict_mean": 0.1243,
+        "R2_predict_mean": -0.0033
+      },
+      "spatial_knn": {
+        "n": 1691,
+        "MAE": 0.1132,
+        "RMSE": 0.1446,
+        "R2": 0.1152,
+        "spearman_rho": 0.3512,
+        "MAE_predict_mean": 0.1243,
+        "R2_predict_mean": -0.0033
+      },
+      "geostat_mae": 0.1126,
+      "geostat_r2": 0.1483,
+      "geostat_rho": 0.3808,
+      "knn_mae": 0.1132,
+      "knn_r2": 0.1152,
+      "knn_rho": 0.3512,
+      "mean_baseline_mae": 0.1243,
+      "mean_baseline_r2": -0.0033,
+      "delta": {
+        "MAE_gp_minus_knn": -0.0006,
+        "R2_gp_minus_knn": 0.0331,
+        "MAE_gp_minus_mean_baseline": -0.0117
+      },
+      "beats_knn": true,
+      "beats_mean_baseline": true,
+      "verdict": "geostat GP beats BOTH the spatial-kNN smoother and the mean baseline"
+    }
+  },
+  "knn_k": 10,
+  "exposure_median": 9.0,
+  "noise_note": "median 9 women interviewed per cluster; binomial SE at p=.16, n=9 is ~0.12, the same size as the spatial signal"
+}

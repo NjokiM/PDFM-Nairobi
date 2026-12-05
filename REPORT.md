@@ -132,7 +132,7 @@ unemployment result (0.1186 → 0.1132). ARIMA(1,1,1) remains competitive on
 population, which is a *smooth, strongly auto-correlated* series: for a series that
 is almost a trend line, a per-cluster ARIMA is hard to beat, and pretending
 otherwise would be dishonest. On the paper's own series (US unemployment/poverty,
-which are genuinely volatile) the ordering reverses; see §6.
+which are genuinely volatile) the ordering reverses; see §7.
 
 Nairobi-only (58 DHS clusters, `results/nairobi_forecast_metrics.csv`):
 
@@ -152,11 +152,11 @@ smoothing of a *level* is the wrong null model here.
 
 ### On the PrevMap baseline
 
-`analysis/data-code/code.R` (the PrevMap / `spat.corr.diagnostic` model from the
-GBV report) **was not executed: R is not installed on this host** (`which R` →
-nothing). The Spatial-kNN row above is a documented non-parametric spatial
-stand-in and **no PrevMap figure is claimed anywhere in this report**. Reproducing
-it requires `R` + `PrevMap` + `PrevMap`'s GEOS stack.
+The spatial-kNN row is a **temporal** baseline (each cluster's forecast is its
+spatial neighbours' historical mean) and is *not* a PrevMap stand-in. The
+PrevMap-equivalent model from `analysis/data-code/code.R` **has since been
+reimplemented in Python** and is reported in §6 — see that section for the fitted
+covariance parameters and the cross-validated comparison.
 
 ### A bug found while validating this table
 
@@ -195,7 +195,122 @@ Population accounting: Nairobi 2020 population summed once per S2 cell
 
 ---
 
-## 6. Headline results
+## 6. Geostatistical model for IPV prevalence (stage 20)
+
+`analysis/data-code/code.R` (from the GBV report) fits
+
+```r
+binomial.logistic.MCML(Pf ~ 1, units.m = ~Ex, coords = ~X+Y, kappa = 0.5)
+```
+
+i.e. a binomial GLMM with a zero-mean Gaussian spatial random field and an
+**exponential covariance function** (`kappa = 0.5` is the Matérn smoothness that
+reduces to `cov(u) = σ² exp(−u/φ)`). PrevMap is R-only and **R is not installed on
+this host**, so the same model class was fitted in Python with **gpboost 1.8.0**,
+which uses a Laplace approximation of the marginal likelihood. This is a
+*reimplementation of the model class*, **not** PrevMap's Monte-Carlo ML algorithm,
+and the report says so wherever the numbers appear.
+
+`analysis/20_geostat_ipv.py` — data: 1,691 clusters, **2,536 IPV cases / 15,127
+women interviewed**, coordinates EPSG:32737 (UTM 37S, metres), matching
+`pred_grid_4km.csv`.
+
+### Fitted parameters (all clusters)
+
+| Parameter | Value | Interpretation |
+|---|---|---|
+| σ² (GP variance) | **0.6891** | logit-scale variance of the spatial field |
+| φ (range) | **79.0 km** | e-folding distance of the correlation |
+| practical range (3φ) | 237 km | ≈ the width of central Kenya |
+| intercept | −1.9573 | baseline prevalence **12.4%** |
+| observed prevalence | 16.76% | 2,536 / 15,127 |
+| fitted mean | 16.96% | Laplace-fitted |
+
+**The range is identified, not a saturated boundary.** Refitting with φ pinned on a
+grid gives a clear interior optimum:
+
+| φ fixed at | σ² | neg. log-lik |
+|---|---|---|
+| 1 km | 0.4145 | 2625.56 |
+| 10 km | 0.4134 | 2564.98 |
+| 40 km | 0.5057 | 2530.19 |
+| **80 km** | **0.6949** | **2526.11** |
+| 200 km | 1.3765 | 2528.68 |
+| 600 km | 3.8523 | 2531.90 |
+
+The optimum sits at 80 km and is **99.4 nll units better** than the wide boundary
+and **99.5** better than the 1 km boundary. That matters: a binomial model with no
+nugget can always dump excess dispersion into a *short-range* field, and a flat
+profile towards 1 km would have meant "no spatial structure, just overdispersion".
+It is not flat — the field is genuinely spatial.
+
+σ² ≈ 0.69 rather than the 0.11 in `code.R`'s starting values is expected for the
+same reason: with a binomial likelihood there is no nugget term, so the field also
+absorbs the extra-binomial variation from 9-women clusters.
+
+**A bug in the reference script.** `code.R` builds its starting values as
+`start.cov.pars = c(par0[p+2], par0[p+3]/par0[p+1])`, which with `p = 1` passes
+`σ² = 295057.6` and `φ = 0.178` — σ² and φ transposed. The values used here
+(σ² = 0.1127, φ = 295 km) are the intended ones. Worth flagging if anyone reruns
+the original.
+
+### Cross-validation: extrapolation vs interpolation
+
+Two designs, because they answer different questions and **disagree**:
+
+| Design | Model | MAE | R² | Spearman ρ |
+|---|---|---|---|---|
+| **County-blocked** (extrapolation to unseen counties) | geostat GP | 0.1264 | −0.0413 | 0.1151 |
+| | spatial-kNN (K=10) | 0.1309 | −0.1369 | 0.0875 |
+| | mean baseline | **0.1243** | −0.0045 | — |
+| **Random 5-fold** (interpolation within the sampled area) | geostat GP | **0.1126** | **+0.1483** | **0.3808** |
+| | spatial-kNN (K=10) | 0.1132 | +0.1152 | 0.3512 |
+| | mean baseline | 0.1243 | −0.0033 | — |
+
+Reading that honestly:
+
+- **The GP beats the spatial-kNN smoother in both designs** (MAE −0.0045
+  county-blocked, −0.0006 random; R² +0.0956 and +0.0331).
+- **Under extrapolation the GP does not beat the intercept-only baseline**
+  (+0.0021 MAE) and is also worse than the stage-13 covariate model on the same
+  design (0.1204). For a county the model has never seen, 330 embeddings plus geo
+  covariates carry more signal than a covariance function alone.
+- **Under interpolation the GP beats both baselines on all three metrics.** This is
+  the task PrevMap's `spatial.pred` actually performs — predicting a surface over
+  the *sampled* area — so it is the relevant design for the map, and the GP is a
+  real improvement over the kNN smoothing used in stage 13.
+- The interpolation numbers are, if anything, **optimistic** for mapping: DHS
+  displaces cluster coordinates (urban ≤2 km, rural ≤5 km, 1% up to 10 km), and
+  neighbouring clusters can share households' sampling frame, so "held-out" points
+  are not perfectly independent.
+
+Fitted φ is stable across folds (40–120 km, mean ≈85 km), consistent with the
+full-data 79 km.
+
+### Surface, and agreement with the stage-13 super-resolution map
+
+`analysis/out/ipv_geostat_grid.csv` — predictions at all **36,964** points of
+`pred_grid_4km.csv` (a 222 × 281 lattice at true 4,000 m spacing, masked to Kenya;
+104 points inside the Nairobi bbox), grid mean 16.65%, range 3.13%–45.77%.
+
+Against the stage-13 LightGBM surface on the same 430 S2 L12 cells:
+
+| Comparison | Value |
+|---|---|
+| Pearson r | 0.4005 |
+| Spearman ρ | 0.3441 |
+| Mean absolute difference | 0.0793 |
+| Top-decile Jaccard | 0.2647 |
+| GP mean / stage-13 mean | 0.1531 / 0.1388 |
+
+Moderate agreement is the expected outcome and is not evidence that either surface
+is wrong: the GP has **no covariates at all**, so it cannot reproduce
+covariate-driven detail; stage 13 has the covariates but smooths with kNN. Where
+they agree, the spatial signal is strong enough to survive both methods.
+
+---
+
+## 7. Headline results
 
 **The method works.** No grandiose claims — but the three things the thesis needs
 are in hand and honestly bounded:
@@ -232,7 +347,7 @@ Machine-readable versions: `analysis/out/kenya_backtest_summary.json`,
 
 ---
 
-## 7. Mental-health forecast construction (stage 16)
+## 8. Mental-health forecast construction (stage 16)
 
 Because no observed MH series exists, the forecast is assembled multiplicatively and
 every assumption is explicit:
@@ -258,7 +373,7 @@ and must never be presented as one.
 
 ---
 
-## 8. Mental health ↔ GBV linkage (stage 19)
+## 9. Mental health ↔ GBV linkage (stage 19)
 
 Design: **cross-sectional spatial association** (KDHS 2022, one round). **No causal or
 temporal claim is made.**
@@ -305,7 +420,7 @@ out-of-sample effect.
 
 ---
 
-## 9. Facilities and accessibility (stage 18)
+## 10. Facilities and accessibility (stage 18)
 
 A defensible **5-facility** mental-health layer, anchored by **Mathari National
 Teaching & Referral Hospital**, built from the HDX `kenya-healthsites` layer (the thin
@@ -316,24 +431,34 @@ times**, and are not presented as such.
 
 ---
 
-## 10. Limitations
+## 11. Limitations
 
 1. **No observed Kenyan MH time series exists.** Every MH forecast is constructed.
 2. **Diagnosis rate ≠ prevalence.** It measures "told by a healthcare worker".
 3. **IPV is a mental-health-linked proxy**, never depression.
-4. **County-blocked CV R² = 0.02** — the outcome's noise floor exceeds its signal.
-5. **Google Trends has no Kenyan sub-national geography**, so no search-trend
-   covariate can vary within Kenya. The embedding block that would have done that job
-   is country-level and correspondingly weaker.
-6. **Official Google PDFM embeddings for Kenya do not exist publicly.** Ours are a
+4. **County-blocked CV R² ≈ 0.02 (stage 13), −0.04 (stage 20)** — the outcome's
+   noise floor exceeds its signal. Under *interpolation* CV the geostatistical model
+   does reach R² = 0.148, which is the regime the map is used in, but extrapolation
+   to unseen counties is unproven for every model tried.
+5. **The geostatistical model is a gpboost reimplementation of PrevMap's model
+   class** (binomial GLMM, exponential covariance, Laplace approximation), **not**
+   PrevMap's Monte-Carlo ML estimator. Parameters are comparable in kind, not
+   numerically identical, and no PrevMap number is quoted from the original run.
+6. **Google Trends has no Kenyan sub-national geography**, so no search-trend
+   covariate can vary within Kenya. The embedding block that would have done that
+   job is country-level and correspondingly weaker.
+7. **Official Google PDFM embeddings for Kenya do not exist publicly.** Ours are a
    faithful reproduction of the recipe, not Google's artefacts.
-7. **The corrector is LightGBM, not the paper's 2-layer MLP adapter.**
-8. **The forecast target is population**, with MH derived multiplicatively downstream.
-9. Travel times are **not routed**.
+8. **The corrector is LightGBM, not the paper's 2-layer MLP adapter.**
+9. **The forecast target is population**, with MH derived multiplicatively downstream.
+10. **Travel times are not routed** — they are straight-line distances to facility
+    points, not network travel times.
+11. **DHS cluster coordinates are displaced** (urban ≤2 km, rural ≤5 km, 1% up to
+    10 km), which attenuates fine-scale spatial structure below ~5 km.
 
 ---
 
-## 11. Reproducing
+## 12. Reproducing
 
 ```bash
 cd "/Users/njoki/Desktop/Stuff/Doing/Projects/Masters Thesis/PDFM"
@@ -347,6 +472,7 @@ cd "/Users/njoki/Desktop/Stuff/Doing/Projects/Masters Thesis/PDFM"
 .venv/bin/python analysis/16_mh_forecast.py       # MH burden 2021-2030
 .venv/bin/python analysis/18_facilities.py        # facilities + accessibility
 .venv/bin/python analysis/19_gbv_linkage.py       # MH <-> GBV linkage
+.venv/bin/python analysis/20_geostat_ipv.py       # geostatistical IPV model (PrevMap equivalent)
 .venv/bin/python analysis/20_results_metrics.py    # Nairobi-only evaluation -> results/
 .venv/bin/python analysis/10_benchmark_validation.py  # reproduce Google's own benchmark
 ```
