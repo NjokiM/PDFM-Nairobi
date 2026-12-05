@@ -1,17 +1,17 @@
 {
   "surface_vs_stage13": {
-    "n_cells": 430,
-    "pearson_r": 0.4005,
-    "spearman_rho": 0.3441,
-    "mean_abs_diff": 0.0793,
+    "n_cells": 196,
+    "pearson_r": 0.3762,
+    "spearman_rho": 0.3339,
+    "mean_abs_diff": 0.0894,
     "max_abs_diff": 0.5665,
-    "gp_mean": 0.1531,
-    "stage13_mean": 0.1388,
-    "top_decile_jaccard": 0.2647,
+    "gp_mean": 0.1582,
+    "stage13_mean": 0.1522,
+    "top_decile_jaccard": 0.3793,
     "nairobi_grid_points": 104,
-    "nairobi_spearman_rho": 0.3583,
+    "nairobi_spearman_rho": 0.5692,
     "nairobi_gp_mean": 0.1533,
-    "nairobi_stage13_mean": 0.146,
+    "nairobi_stage13_mean": 0.1532,
     "note": "stage-13 is a kNN-smoothed LightGBM on PDFM-style embeddings + geo covariates; this surface is a geostatistical field with no covariates at all, so disagreement is expected where covariates carry signal and the field alone cannot."
   },
   "grid_rows": 36964,
@@ -19,5 +19,5 @@
   "grid_min": 0.0313,
   "grid_max": 0.4577,
   "nairobi_rows": 104,
-  "secs_fit": 25.6
+  "secs_fit": 29.6
 }

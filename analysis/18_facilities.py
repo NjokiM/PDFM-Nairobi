@@ -356,25 +356,29 @@ def main() -> int:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        fig, ax = plt.subplots(1, 3, figsize=(16, 5))
-        ax[0].scatter(fac["lon"], fac["lat"], s=6, c="lightgray", label="general")
+        from admin_plot import draw_admin, frame_admin
+        fig, ax = plt.subplots(1, 3, figsize=(16, 5.6))
+        ax[0].scatter(fac["lon"], fac["lat"], s=6, c="lightgray", label="general", zorder=3)
         t3s = fac[fac["tier"] == "T3_counselling"]
-        ax[0].scatter(t3s["lon"], t3s["lat"], s=18, c="orange", label="T3 counselling")
+        ax[0].scatter(t3s["lon"], t3s["lat"], s=18, c="orange", label="T3 counselling", zorder=3)
         t12s = fac[fac["is_mh_defensible"]]
         ax[0].scatter(t12s["lon"], t12s["lat"], s=55, c="crimson", marker="^",
-                      label="T1/T2 mental health")
+                      label="T1/T2 mental health", zorder=4)
         ax[0].legend(fontsize=8); ax[0].set_title("Nairobi facilities by tier")
         for i, (k, ttl) in enumerate((("mh_defensible", "T1/T2 MH access"),
                                       ("mh_broad", "T1+T2+T3 access"))):
             sc = ax[i + 1].scatter(acc["longitude"], acc["latitude"],
                                    c=acc[f"nearest_{k}_minutes"], s=30,
-                                   cmap="viridis_r")
+                                   cmap="viridis_r", zorder=3)
             fig.colorbar(sc, ax=ax[i + 1], label="minutes")
             ax[i + 1].set_title(ttl)
         for a in ax:
+            frame_admin(a)                  # extent first, then the frame
+            draw_admin(a, labels=False)
             a.set_xlabel("lon"); a.set_ylabel("lat"); a.grid(alpha=.25)
+            a.set_aspect("equal")
         fig.tight_layout()
-        fig.savefig(OUT / "nairobi_facility_accessibility.png", dpi=130)
+        fig.savefig(OUT / "nairobi_facility_accessibility.png", dpi=140)
         log(f"\nwrote {OUT/'nairobi_facility_accessibility.png'}")
     except Exception as e:
         log("plot skipped: %s" % e)

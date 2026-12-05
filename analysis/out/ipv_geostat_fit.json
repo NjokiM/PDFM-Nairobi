@@ -23,43 +23,43 @@
       "range_km": 1.0,
       "gp_var": 0.4145,
       "neg_log_lik": 2625.5561,
-      "secs": 132.8
+      "secs": 122.5
     },
     {
       "range_km": 10.0,
       "gp_var": 0.4134,
       "neg_log_lik": 2564.9751,
-      "secs": 32.8
+      "secs": 32.6
     },
     {
       "range_km": 40.0,
       "gp_var": 0.5057,
       "neg_log_lik": 2530.1877,
-      "secs": 23.3
+      "secs": 22.5
     },
     {
       "range_km": 80.0,
       "gp_var": 0.6949,
       "neg_log_lik": 2526.1149,
-      "secs": 30.6
+      "secs": 29.8
     },
     {
       "range_km": 200.0,
       "gp_var": 1.3765,
       "neg_log_lik": 2528.6835,
-      "secs": 34.5
+      "secs": 32.5
     },
     {
       "range_km": 600.0,
       "gp_var": 3.8523,
       "neg_log_lik": 2531.8981,
-      "secs": 26.3
+      "secs": 24.6
     }
   ],
   "profile_best_fixed_range_km": 80.0,
   "range_identified": true,
   "range_profile_gain_nll": 99.44,
   "code_r_start_cov_index_bug": "code.R computes start.cov.pars = c(par0[p+2], par0[p+3]/par0[p+1]) which for p=1 gives sigma2=295057.6 and phi=0.178, i.e. sigma2 and phi are transposed. The intended starting values are the ones used here.",
-  "secs_fit": 38.9,
+  "secs_fit": 29.7,
   "seed": 20221202
 }
