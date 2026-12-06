@@ -86,6 +86,9 @@ Every route deep-links and the browser back button works. The platform reads onl
 `webapp/data/platform/{summary,cells,admin,facilities_all}.json` (stage 22) plus the
 map's stage-21 metrics; it contains no build step, no CDN, no framework.
 
+**Live:** <https://nairobi-mh-planning.pages.dev/> — Cloudflare Pages, one command to
+redeploy: `./webapp/deploy.sh` (see `docs/DEPLOY.md`).
+
 Headline figures, all pipeline outputs: **1,002,309 people per specialist mental-health
 facility by 2030** (5 facilities: Mathari, KNH, Mama Lucy Kibaki T2, and two private
 T1 practices); 200,429 untreated women in the IPV-linked surface in 2030 at today's

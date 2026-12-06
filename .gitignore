@@ -12,3 +12,5 @@ analysis/out/*.npy
 analysis/out/pop_forecast_run*.log
 analysis/out/pop_stage*.log
 webapp/shots/
+webapp/.deploy/
+webapp/.wrangler/
