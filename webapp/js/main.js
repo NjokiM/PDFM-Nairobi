@@ -1,11 +1,9 @@
-// pdfm-nbo — boot the map, lenses, year slider, KPIs, legend, info card.
+// Map section: canvas map, lenses, year slider, KPIs, legend, info card.
+// Mounted once by the router when #/map is first shown.
 
 import { makeProjection } from "./geo.js";
 import { MapView } from "./map.js";
-
-const $ = (s) => document.querySelector(s);
-const loadJSON = async (n) => (await fetch(`data/${n}`)).json();
-const fmt = (v, d = 0) => (v == null ? "—" : v.toLocaleString("en-GB", { maximumFractionDigits: d }));
+import { $, fmt, loadJSON } from "./util.js";
 
 // ---- colour ramps (dark -> gold -> hot, in the kenyaciv palette) ----
 const RAMP_WARM = ["#12202e", "#1d3a52", "#2a5a78", "#3e7f8f", "#7ba86a", "#d9a93a", "#f0716a", "#e33b5f"];
@@ -22,54 +20,81 @@ function rampColor(ramp, t) {  // t in [0,1]
 }
 
 // ---- lens catalogue ----
+// `surface` + `isYear` -> per-year series; `get` -> a static per-cell value.
 const LENSES = [
   { id: "ipv_prev", name: "IPV prevalence", icon: "◈", ramp: RAMP_WARM,
-    note: "Geostatistical surface (binomial spatial GLMM, gpboost), KDHS 2022. Range 79 km.",
+    note: "Geostatistical surface (binomial spatial GLMM, gpboost), KDHS 2022. Women 15-49.",
     get: (c) => c.prev, unit: "%", scale: (v) => v * 100, fmt: (v) => fmt(v * 100, 1) + "%" },
   { id: "ipv_burden", name: "IPV-linked burden", icon: "◆", ramp: RAMP_WARM, surface: "ipv_linked",
-    note: "Women + men affected, ipv-linked surface, per forecast year.", unit: "people", isYear: true },
+    note: "Women affected on the IPV-linked surface — a mental-health-linked proxy, not depression. Per forecast year.",
+    unit: "people", isYear: true },
   { id: "mh_diagnosis", name: "Diagnosis burden", icon: "❤", ramp: RAMP_GOLD, surface: "diagnosis",
-    note: "Depression/anxiety burden at KDHS 2022 diagnosis rates (Table 14.6C) applied to forecast population.", unit: "people", isYear: true },
+    note: "Depression/anxiety burden at KDHS 2022 diagnosis rates (Table 14.6C) applied to forecast population.",
+    unit: "people", isYear: true },
   { id: "population", name: "Population", icon: "◉", ramp: RAMP_COOL,
-    note: "WorldPop 1 km annual 2000–2020; 2021–2030 = PDTimesFM forecast.", unit: "people", isYear: true },
+    note: "WorldPop 1 km annual 2000–2020; 2021–2030 = PDTimesFM forecast.",
+    unit: "people", isYear: true },
   { id: "evidence", name: "Distance to evidence", icon: "◇", ramp: RAMP_GOLD,
     note: "Distance from each cell to the nearest surveyed DHS cluster. Far cells lean on spatial smoothing alone.",
     get: (c) => c.near_km, unit: "km", fmt: (v) => fmt(v, 1) + " km" },
+  // ---- planning lenses (stage-22 platform bundle) ----
+  { id: "access", name: "Distance to care", icon: "⇢", ramp: RAMP_WARM,
+    note: "Straight-line km to the nearest specialist mental-health facility (T1 psychiatry or T2 psychotherapy)."
+      + " Straight-line is a floor, not travel time: real journeys are longer.",
+    get: (c) => c.d_spec_km, unit: "km", fmt: (v) => fmt(v, 1) + " km" },
+  { id: "untreated", name: "Untreated cases", icon: "⊘", ramp: RAMP_WARM,
+    note: "Women in need on the IPV-linked surface, minus those treated. This is the gap the priority rule ranks.",
+    unit: "people", isYear: true, kind: "untreated" },
+  { id: "priority", name: "Priority cells", icon: "★", ramp: ["#1b2836", "#e33b5f"], kind: "priority",
+    note: "Flagged when a cell is in the top quartile of untreated burden AND more than 3 km straight-line from a specialist facility.",
+    unit: "flag" },
 ];
 
-async function main() {
-  const [cellsDoc, burdenDoc, facilitiesDoc, countiesDoc, metricsDoc, fit, adminDoc] = await Promise.all([
-    loadJSON("cells.json"), loadJSON("burden.json"), loadJSON("facilities.json"),
-    loadJSON("counties.json"), loadJSON("metrics.json"), loadJSON("fit.json"),
+let ctx = null;   // { cells, summary, view, proj, lens, ... }
+
+export async function initMap(root) {
+  const [cellsDoc, facDoc, summary, metricsDoc, fit, adminDoc] = await Promise.all([
+    loadJSON("platform/cells.json"), loadJSON("platform/facilities_all.json"),
+    loadJSON("platform/summary.json"),
+    loadJSON("metrics.json"), loadJSON("fit.json"),
     loadJSON("nairobi_admin.json").catch(() => ({ features: [] })),
   ]);
   const cells = cellsDoc.cells;
-  const series = burdenDoc.series;
+  const PRIORITY = new Set(summary.priority.cells);
+  const YEAR0 = summary.years[0];
+
+  // Facilities carry a `_spec` flag so one toggle can switch between the five
+  // specialist facilities and the wider counselling/psychotherapy layer.
+  const facilities = [
+    ...facDoc.specialist.map((f) => ({ ...f, _spec: true })),
+    ...facDoc.broad.map((f) => ({ ...f, _spec: false })),
+  ];
 
   const proj = makeProjection({});
-  const view = new MapView($("#map"), proj);
-  view.setFacilities(facilitiesDoc);
-  // County + sub-county (+ ward) frame from stage 22 — county outline, sub-county
-  // lines, wards only when zoomed. Without it the cells float on empty axes.
+  const view = new MapView($("#map", root), proj);
+  view.setFacilities(facilities);
+  // County + sub-county (+ ward) frame — county outline, sub-county lines,
+  // wards only when zoomed. Without it the cells float on empty axes.
   view.setBoundaries(adminDoc.features ?? []);
   view.onPick = (c) => selectCell(c);
+  view.setClusters([]);
 
   let year = 2030;
   let lens = LENSES[1];
-
-  // ---- DHS clusters for the evidence layer (Nairobi only, from cells? use counties none) ----
-  // clusters come with the facilities doc? no — skip; use empty until provided.
-  view.setClusters([]);
+  let selected = null;
 
   // ---- value lookup per lens+year ----
+  const yi = () => Math.max(0, Math.min(summary.years.length - 1, year - YEAR0));
   function cellValue(c) {
+    if (lens.kind === "priority") return PRIORITY.has(c.id) ? 1 : 0;
+    if (lens.kind === "untreated") {
+      const b = c.burden?.ipv_linked?.[yi()], t = c.treated?.ipv_linked?.[yi()];
+      return b == null || t == null ? null : b - t;
+    }
     if (lens.isYear) {
-      if (lens.id === "population") {
-        const t = Math.min(1, Math.max(0, (year - 2020) / 10));
-        return c.pop2020 * (1 - t) + c.pop2030 * t;
-      }
-      const s = series[c.id]?.[lens.surface];
-      return s ? s[year] ?? s[String(year)] ?? null : null;
+      if (lens.id === "population") return c.pop?.[yi()] ?? null;
+      const arr = c.burden?.[lens.surface];
+      return arr ? arr[yi()] ?? null : null;
     }
     return lens.get(c);
   }
@@ -82,69 +107,85 @@ async function main() {
     // (one cell hits 74.9% prevalence) would otherwise flatten the whole surface
     // into a single shade; the legend prints the clipped and the true range.
     const sorted = [...vals].sort((a, b) => a - b);
-    const q = (pct) => sorted[Math.min(sorted.length - 1,
-      Math.max(0, Math.round((sorted.length - 1) * pct)))] ?? 0;
+    const q = (p) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)))] ?? 0;
     const lo = q(0.02), hi = q(0.98);
     for (const c of list) {
       const f = (c.value - lo) / (hi - lo || 1);
       c.color = c.value == null || !vals.length
         ? "#1b2836"
-        : rampColor(lens.ramp, Math.min(1, Math.max(0, f)));
+        : rampColor(lens.ramp, Math.min(1, Math.max(0, lens.reverse ? 1 - f : f)));
     }
     view.setCells(list);
     view.draw();
     renderLegend(lo, hi, vals, vmin, vmax);
     renderKpis(list);
-    $("#yearbar").style.opacity = lens.isYear ? 1 : 0.35;
-    $("#year-slider").disabled = !lens.isYear;
+    $("#yearbar", root).style.opacity = lens.isYear ? 1 : 0.35;
+    $("#year-slider", root).disabled = !lens.isYear;
   }
 
   function renderLegend(vmin, vmax, vals, rawMin, rawMax) {
-    $("#legend-title").textContent = lens.name;
-    const body = $("#legend-body");
+    $("#legend-title", root).textContent = lens.name;
+    const body = $("#legend-body", root);
     body.innerHTML = "";
+
+    // Priority is a flag, not a gradient: one swatch plus the count.
+    if (lens.kind === "priority") {
+      const n = vals.filter((v) => v === 1).length;
+      body.innerHTML = `<div class="lg-flags"><span class="lg-flag"></span>`
+        + `<b>${n}</b> of ${vals.length} cells flagged</div>`;
+      $("#legend-note", root).textContent = lens.note
+        + ` Threshold: ${fmt(summary.priority.threshold_untreated_2030, 0)} untreated people (75th percentile, 2030).`
+        + ` These ${n} cells hold ${fmt(summary.priority.untreated_2030_in_priority_cells, 0)} untreated people —`
+        + ` ${fmt(summary.priority.share_of_city_untreated_2030 * 100, 1)}% of the city's 2030 gap.`;
+      return;
+    }
+
     const ramp = document.createElement("div");
     ramp.className = "lg-ramp";
-    ramp.innerHTML = lens.ramp.map((c) => `<span style="background:${c}"></span>`).join("");
+    const stops = lens.reverse ? [...lens.ramp].reverse() : lens.ramp;
+    ramp.innerHTML = stops.map((c) => `<span style="background:${c}"></span>`).join("");
     body.appendChild(ramp);
     const labels = document.createElement("div");
     labels.className = "lg-labels";
-    const f = lens.fmt ?? ((v) => fmt(v));
     const [a, b] = lens.scale ? [vmin * 100, vmax * 100] : [vmin, vmax];
     labels.innerHTML = `<span>${fmt(a, a < 10 ? 1 : 0)}</span><span>${fmt(b, b < 10 ? 1 : 0)} ${lens.unit}</span>`;
     body.appendChild(labels);
-    $("#legend-note").textContent = lens.note + (lens.isYear ? ` Year ${year}.` : "");
+    $("#legend-note", root).textContent = lens.note + (lens.isYear ? ` Year ${year}.` : "");
     let note = ` n=${vals.length} cells with data; unknown cells drawn dark.`;
     if (rawMin != null && (Math.abs(rawMin - vmin) > 1e-9 || Math.abs(rawMax - vmax) > 1e-9)) {
       const sc = lens.scale ? 100 : 1;
       note += ` Colour spans the 2nd-98th percentile (${fmt(vmin * sc, 1)}-${fmt(vmax * sc, 1)});`
         + ` full range ${fmt(rawMin * sc, 1)}-${fmt(rawMax * sc, 1)} ${lens.unit}.`;
     }
-    $("#legend-note").textContent += note;
+    $("#legend-note", root).textContent += note;
   }
 
   function renderKpis(list) {
     const withV = list.filter((c) => c.value != null);
     const total = withV.reduce((s, c) => s + c.value, 0);
     const avg = withV.length ? total / withV.length : 0;
-    const kpis = lens.id === "population"
-      ? [["i", "Σ"], ["b", `${fmt(total)} people`]]
-      : lens.id === "evidence"
-        ? [["i", "⌀"], ["b", `${fmt(avg, 1)} km`]]
-        : lens.id === "ipv_prev"
-          ? [["i", "⌀"], ["b", `${fmt(avg * 100, 1)}% prevalence`]]
-          : [["i", "Σ"], ["b", `${fmt(total)} people`], ["i", "⌀"], ["b", `${fmt(avg, 1)}/cell`]];
-    const wrap = $("#kpis");
-    wrap.innerHTML = "";
-    wrap.appendChild(document.createElement("span")).className = "kpi";
-    wrap.innerHTML = `<span class="kpi"><i>${kpis[0][1]}</i><b>${kpis[1][1]}</b></span>` +
-      kpis.slice(2).map(([t, v]) => `<span class="kpi"><${t === "b" ? "b" : "i"}>${v}</${t === "b" ? "b" : "i"}></span>`).join("");
-    wrap.insertAdjacentHTML("beforeend", `<span class="kpi"><i>⦿</i><b>${year}</b></span>`);
+    const sortedV = withV.map((c) => c.value).sort((a, b) => a - b);
+    const med = sortedV.length ? sortedV[Math.floor((sortedV.length - 1) / 2)] : 0;
+    let kpis;
+    if (lens.kind === "priority") {
+      const n = withV.filter((c) => c.value === 1).length;
+      kpis = [["i", "★"], ["b", `${n} priority cells`], ["i", "Σ"], ["b", `${fmt(summary.priority.untreated_2030_in_priority_cells, 0)} untreated`]];
+    } else if (lens.id === "population") kpis = [["i", "Σ"], ["b", `${fmt(total)} people`]];
+    else if (lens.id === "access") {
+      const far = withV.filter((c) => c.value > 3).length;
+      kpis = [["i", "⌀"], ["b", `${fmt(med, 1)} km median`], ["i", "≫"], ["b", `${far}/${withV.length} beyond 3 km`]];
+    } else if (lens.id === "evidence") kpis = [["i", "⌀"], ["b", `${fmt(avg, 1)} km`]];
+    else if (lens.id === "ipv_prev") kpis = [["i", "⌀"], ["b", `${fmt(avg * 100, 1)}% prevalence`]];
+    else kpis = [["i", "Σ"], ["b", `${fmt(total)} people`], ["i", "⌀"], ["b", `${fmt(avg, 1)}/cell`]];
+    const wrap = $("#map-kpis", root);
+    wrap.innerHTML = `<span class="kpi"><i>${kpis[0][1]}</i><b>${kpis[1][1]}</b></span>`
+      + kpis.slice(2).map(([t, v]) => `<span class="kpi"><${t === "b" ? "b" : "i"}>${v}</${t === "b" ? "b" : "i"}></span>`).join("")
+      + `<span class="kpi"><i>⦿</i><b>${year}</b></span>`;
   }
 
   // ---- toolbar ----
-  const tb = $("#toolbar");
-  LENSES.forEach((l, i) => {
+  const tb = $("#toolbar", root);
+  LENSES.forEach((l) => {
     const b = document.createElement("button");
     b.className = "tb-item";
     b.innerHTML = `<i>${l.icon}</i>${l.name}`;
@@ -152,87 +193,103 @@ async function main() {
     b.dataset.id = l.id;
     tb.appendChild(b);
   });
+
   function setLens(l) {
     lens = l;
-    document.querySelectorAll(".tb-item").forEach((b) => b.classList.toggle("active", b.dataset.id === l.id));
-    history.replaceState(null, "", `#${l.id}`);
+    for (const b of root.querySelectorAll(".tb-item")) b.classList.toggle("active", b.dataset.id === l.id);
+    history.replaceState(null, "", `#/map?lens=${l.id}`);
     paint();
   }
 
   // ---- year slider ----
-  $("#year-slider").oninput = (e) => { year = +e.target.value; $("#year-label").textContent = year; paint(); };
+  $("#year-slider", root).oninput = (e) => { year = +e.target.value; $("#year-label", root).textContent = year; paint(); };
   let playTimer = null;
-  $("#year-play").onclick = () => {
-    if (playTimer) { clearInterval(playTimer); playTimer = null; $("#year-play").textContent = "▶"; return; }
-    $("#year-play").textContent = "⏸";
+  $("#year-play", root).onclick = () => {
+    if (playTimer) { clearInterval(playTimer); playTimer = null; $("#year-play", root).textContent = "▶"; return; }
+    $("#year-play", root).textContent = "⏸";
     playTimer = setInterval(() => {
       year = year >= 2030 ? 2021 : year + 1;
-      $("#year-slider").value = year; $("#year-label").textContent = year; paint();
+      $("#year-slider", root).value = year;
+      $("#year-label", root).textContent = year;
+      paint();
     }, 600);
   };
 
   // ---- info card ----
-  let selected = null;
   function selectCell(c) {
     selected = c?.id ?? null;
     view.setSelected(selected);
-    $("#info").hidden = !c;
+    $("#info", root).hidden = !c;
     if (!c) { view.draw(); return; }
     const d = cells[c.id];
-    $("#info-title").textContent = `Cell ${c.id}`;
-    $("#info-sub").textContent = `${d.lat.toFixed(4)}°S, ${d.lon.toFixed(3)}°E · ${d.n1km}×1 km cells · ${fmt(d.near_km, 1)} km from evidence`;
-    // sparkline: total burden per year (both surfaces)
-    const s1 = series[c.id]?.ipv_linked ?? {}, s2 = series[c.id]?.diagnosis ?? {};
-    const years = Array.from({ length: 10 }, (_, i) => 2021 + i);
-    const v1 = years.map((y) => s1[y] ?? s1[String(y)] ?? 0), v2 = years.map((y) => s2[y] ?? s2[String(y)] ?? 0);
-    const all = [...v1, ...v2];
-    const vmax = Math.max(...all, 1);
-    const svg = $("#spark");
+    $("#info-title", root).textContent = `${d.ward ?? "Cell"} · ${d.sub_county ?? ""}`.replace(/ · $/, "");
+    $("#info-sub", root).textContent =
+      `${Math.abs(d.lat).toFixed(4)}°S, ${d.lon.toFixed(3)}°E · cell ${c.id} · ${d.n1km}×1 km · ${fmt(d.near_km, 1)} km from evidence`;
+    // sparkline: burden per year (both surfaces), straight from the platform arrays
+    const years = summary.years;
+    const v1 = d.burden?.ipv_linked ?? [];
+    const v2 = d.burden?.diagnosis ?? [];
+    const vmax = Math.max(...v1, ...v2, 1);
+    const svg = $("#spark", root);
     const W = 280, H = 90, P = 6;
-    const pt = (v, i) => `${P + (i / (years.length - 1)) * (W - 2 * P)},${H - P - (v / vmax) * (H - 2 * P)}`;
+    const pt = (v, i) => `${P + (i / (years.length - 1)) * (W - 2 * P)},${H - P - ((v || 0) / vmax) * (H - 2 * P)}`;
     const path = (v) => v.map((vv, i) => `${i ? "L" : "M"}${pt(vv, i)}`).join(" ");
     svg.innerHTML =
       `<path d="${path(v1)}" fill="none" stroke="#f0716a" stroke-width="2"/>` +
       `<path d="${path(v2)}" fill="none" stroke="#e8c05a" stroke-width="2"/>` +
-      years.map((y, i) => y % 3 === 1 ? `<text x="${pt(0, i).split(",")[0]}" y="${H - 1}" font-size="7" fill="#6e7d8d" text-anchor="middle">${y}</text>` : "").join("");
+      years.map((y, i) => (y % 3 === 1 ? `<text x="${pt(0, i).split(",")[0]}" y="${H - 1}" font-size="7" fill="#6e7d8d" text-anchor="middle">${y}</text>` : "")).join("");
+    const iy = Math.max(0, Math.min(years.length - 1, year - years[0]));
+    const bI = v1[iy], tI = d.treated?.ipv_linked?.[iy];
     const rows = [
       ["IPV prevalence", `${fmt(d.prev * 100, 1)}%`],
-      [`IPV burden ${year}`, fmt(s1[year] ?? s1[String(year)])],
-      [`Diagnosis burden ${year}`, fmt(s2[year] ?? s2[String(year)])],
-      [`Population ${year}`, fmt(d.pop2020 * (1 - Math.min(1, (year - 2020) / 10)) + d.pop2030 * Math.min(1, (year - 2020) / 10))],
-      ["Burden 2020 → 2030", `${fmt(d.burden2020)} → ${fmt(d.burden2030)}`],
+      [`Population ${year}`, fmt(d.pop?.[iy])],
+      [`IPV-linked burden ${year}`, fmt(bI)],
+      [`Diagnosis burden ${year}`, fmt(v2[iy])],
+      [`Untreated (IPV) ${year}`, bI == null || tI == null ? "—" : fmt(bI - tI)],
+      ["Nearest specialist", `${fmt(d.d_spec_km, 1)} km · ${d.d_spec_name ?? "—"}`],
+      ["Nearest broad MH", `${fmt(d.d_broad_km, 1)} km · ${d.d_broad_name ?? "—"}`],
+      ["Priority cell", PRIORITY.has(c.id) ? "yes — top-quartile untreated, >3 km from care" : "no"],
     ];
-    $("#info-rows").innerHTML = rows.map(([k, v]) => `<div class="ir-row"><span>${k}</span><span>${v}</span></div>`).join("");
-    $("#info-note").textContent = "Red: ipv-linked burden. Gold: diagnosis burden (people). Both scaled to the cell's own max.";
+    $("#info-rows", root).innerHTML = rows.map(([k, v]) => `<div class="ir-row"><span>${k}</span><span>${v}</span></div>`).join("");
+    $("#info-note", root).textContent = "Red: IPV-linked burden. Gold: diagnosis burden (people). Both scaled to the cell's own max. Distances are straight-line.";
     view.draw();
   }
-  $("#info-close").onclick = () => selectCell(null);
+  $("#info-close", root).onclick = () => selectCell(null);
 
   // ---- layers menu ----
-  $("#ov-facilities").onchange = (e) => { view.showFacilities = e.target.checked; view.draw(); };
-  $("#ov-dhs").onchange = (e) => { view.showClusters = e.target.checked; view.draw(); };
-  $("#ov-grid").onchange = (e) => { view.showGrid = e.target.checked; view.draw(); };
+  $("#ov-facilities", root).onchange = (e) => { view.showFacilities = e.target.checked; view.draw(); };
+  // Specialist-only by default: the five T1/T2 facilities are the ones that can
+  // actually diagnose and treat. The broader counselling layer is context, not capacity.
+  $("#ov-broad", root).onchange = (e) => { view.showBroad = e.target.checked; view.draw(); };
+  $("#ov-dhs", root).onchange = (e) => { view.showClusters = e.target.checked; view.draw(); };
+  $("#ov-grid", root).onchange = (e) => { view.showGrid = e.target.checked; view.draw(); };
 
   // ---- zoom buttons + keyboard ----
-  $("#zoom-in").onclick = () => { proj.zoomBy(1.3, proj.w / 2, proj.h / 2); view.draw(); };
-  $("#zoom-out").onclick = () => { proj.zoomBy(0.75, proj.w / 2, proj.h / 2); view.draw(); };
-  $("#zoom-home").onclick = () => { proj.reset(); view.draw(); };
+  $("#zoom-in", root).onclick = () => { proj.zoomBy(1.3, proj.w / 2, proj.h / 2); view.draw(); };
+  $("#zoom-out", root).onclick = () => { proj.zoomBy(0.75, proj.w / 2, proj.h / 2); view.draw(); };
+  $("#zoom-home", root).onclick = () => { proj.reset(); view.draw(); };
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { $("#info").hidden = true; $("#help").hidden = true; $("#methods").hidden = true; selectCell(null); }
+    if (document.body.dataset.route !== "map") return;
+    if (e.key === "Escape") {
+      $("#info", root).hidden = true;
+      $("#help", root).hidden = true;
+      $("#map-methods", root).hidden = true;
+      selectCell(null);
+    }
     if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
     if (e.key === "0") { proj.reset(); view.draw(); }
     if (e.key === "+" || e.key === "=") { proj.zoomBy(1.3, proj.w / 2, proj.h / 2); view.draw(); }
     if (e.key === "-") { proj.zoomBy(0.75, proj.w / 2, proj.h / 2); view.draw(); }
-    if (e.key === " ") { e.preventDefault(); $("#year-play").click(); }
+    if (e.key === " ") { e.preventDefault(); $("#year-play", root).click(); }
     const n = +e.key;
     if (n >= 1 && n <= LENSES.length) setLens(LENSES[n - 1]);
   });
 
   // ---- help / methods ----
-  $("#btn-help").onclick = () => { $("#help").hidden = !$("#help").hidden; };
-  $("#help-close").onclick = () => { $("#help").hidden = true; };
-  $("#btn-methods").onclick = () => { renderMethods(); $("#methods").hidden = false; };
-  $("#methods-close").onclick = () => { $("#methods").hidden = true; };
+  $("#btn-help", root).onclick = () => { $("#help", root).hidden = !$("#help", root).hidden; };
+  $("#help-close", root).onclick = () => { $("#help", root).hidden = true; };
+  $("#btn-methods", root).onclick = () => { renderMethods(); $("#map-methods", root).hidden = false; };
+  $("#methods-close", root).onclick = () => { $("#map-methods", root).hidden = true; };
 
   function renderMethods() {
     const m = metricsDoc.rows ?? [];
@@ -245,7 +302,7 @@ async function main() {
       }).join("");
       return `<tr><td>${mo}</td>${row}</tr>`;
     }).join("");
-    $("#methods-body").innerHTML = `
+    $("#map-methods-body", root).innerHTML = `
       <h3>Embeddings</h3>
       <p>Google's official PDFM embeddings cover 17 countries and Kenya is not one of them
       (research access form open). This project rebuilds the PDFM recipe for Kenya:
@@ -265,17 +322,31 @@ async function main() {
       <h3>Caveats</h3>
       <p>IPV prevalence is a mental-health-<i>linked</i> proxy, not diagnosed depression. Diagnosis
       rates conflate prevalence with healthcare access. County treatment rates suppressed (&lt;25
-      cases) fall back to national-urban rates (women 27.8%, men 20.4%). Travel/access figures are
+      cases) fall back to national-urban rates (women 27.8%, men 20.4%). Access figures are
       straight-line, not routed.</p>`;
   }
 
-  // ---- boot ----
-  const hash = location.hash.slice(1);
-  setLens(LENSES.find((l) => l.id === hash) ?? LENSES[0]);
-  window.addEventListener("resize", () => view.draw());
+  ctx = {
+    cells, summary, view, proj,
+    get lens() { return lens; },
+    setLens,
+    paint,
+    root,
+  };
+
+  // boot on the default lens, honouring a ?lens= from the URL
+  const want = new URLSearchParams(location.hash.split("?")[1] || "").get("lens");
+  setLens(LENSES.find((l) => l.id === want) ?? LENSES[0]);
 }
 
-main().catch((err) => {
-  document.body.insertAdjacentHTML("beforeend", `<div style="position:fixed;inset:auto 0 0 0;background:#3a1620;color:#f0716a;padding:10px;font:12px monospace;z-index:99">${err.message}</div>`);
-  console.error(err);
-});
+/** Called by the router every time #/map is shown (canvas may have been 0x0). */
+export function showMap() {
+  if (!ctx) return;
+  ctx.view.draw();
+}
+
+/** Switch lens by id (used by the router for #/map?lens=...). */
+export function setMapLens(id) {
+  const l = ctx && LENSES.find((x) => x.id === id);
+  if (l) ctx.setLens(l);
+}

@@ -15,12 +15,14 @@ export class MapView {
     this.showBoundaries = true;
     this.showWards = true;
     this.showFacilities = true;
+    this.showBroad = false;        // specialist facilities only until the toggle is on
     this.showClusters = false;
     this.showGrid = true;
     this.selectedId = null;
     this.onPick = null;
 
     this._drag = null;
+    canvas._view = this;          // live handle for tests / debugging
     canvas.addEventListener("mousedown", (e) => { this._drag = { x: e.offsetX, y: e.offsetY, moved: false }; });
     canvas.addEventListener("mousemove", (e) => {
       if (!this._drag) return;
@@ -180,19 +182,29 @@ export class MapView {
       }
     }
 
-    // facilities: gold diamonds
+    // facilities: gold filled diamonds for specialist (T1 psychiatry / T2
+    // psychotherapy), small hollow cool diamonds for the broader counselling
+    // layer. Broad ones are drawn first so the five that can actually treat
+    // never hide behind them.
     if (this.showFacilities) {
-      for (const f of this.facilities) {
+      const draw = (f, spec) => {
         const [x, y] = proj.project(f.lon, f.lat);
-        const r = 7;
+        if (x < -12 || x > proj.w + 12 || y < -12 || y > proj.h + 12) return;
+        const r = spec ? 7 : 4.5;
         ctx.save();
         ctx.translate(x, y); ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = "#e8c05a";
-        ctx.strokeStyle = "#0b1220"; ctx.lineWidth = 1.5;
-        ctx.fillRect(-r / 2, -r / 2, r, r);
+        if (spec) {
+          ctx.fillStyle = "#e8c05a";
+          ctx.fillRect(-r / 2, -r / 2, r, r);
+          ctx.strokeStyle = "#0b1220"; ctx.lineWidth = 1.5;
+        } else {
+          ctx.strokeStyle = "rgba(143, 180, 217, 0.85)"; ctx.lineWidth = 1.2;
+        }
         ctx.strokeRect(-r / 2, -r / 2, r, r);
         ctx.restore();
-      }
+      };
+      for (const f of this.facilities) if (f._spec === false) { if (this.showBroad) draw(f, false); }
+      for (const f of this.facilities) if (f._spec !== false) draw(f, true);
     }
   }
 }
