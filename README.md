@@ -60,10 +60,48 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt  # if present
 .venv/bin/python analysis/20_results_metrics.py      # honest backtest metrics
 .venv/bin/python analysis/21_webapp_data.py          # webapp data bundle
 .venv/bin/python analysis/22_admin_boundaries.py     # county / sub-county / wards
+.venv/bin/python analysis/22_platform_data.py        # planning-platform bundle
+node tests/areas-planning.test.js                    # platform section checks
 
 # 4. webapp (plain static files, no build step)
 cd webapp && python3 -m http.server 8777   # then open http://localhost:8777
 ```
+
+## The planning platform
+
+The webapp is a six-section decision-maker platform, not just a map — hash-routed,
+framework-free, served as static files:
+
+```bash
+cd webapp && python3 -m http.server 8777
+# http://localhost:8777/            → Overview  (current state + 2030 outlook)
+# http://localhost:8777/#/map       → Map       (8 lenses, incl. access / untreated / priority)
+# http://localhost:8777/#/forecast  → Forecast  (2021–2030 totals, year table, CSV)
+# http://localhost:8777/#/areas     → Areas     (17 sub-counties, 84 wards, sortable + CSV)
+# http://localhost:8777/#/planning  → Planning  (coverage arithmetic, priority scatter)
+# http://localhost:8777/#/methods   → Methods   (provenance, honesty rules, caveats)
+```
+
+Every route deep-links and the browser back button works. The platform reads only
+`webapp/data/platform/{summary,cells,admin,facilities_all}.json` (stage 22) plus the
+map's stage-21 metrics; it contains no build step, no CDN, no framework.
+
+Headline figures, all pipeline outputs: **1,002,309 people per specialist mental-health
+facility by 2030** (5 facilities: Mathari, KNH, Mama Lucy Kibaki T2, and two private
+T1 practices); 200,429 untreated women in the IPV-linked surface in 2030 at today's
+27.8% coverage; 34 priority cells — 50.2% of the city's untreated gap, all >3 km
+straight-line from a specialist facility.
+
+Honesty rules baked into every section: the IPV-linked surface is a
+mental-health-**linked** proxy (KDHS physical IPV), never depression; access distances
+are straight-line floors, never travel times; the forecast is constructed (fixed rate ×
+forecast population), and its accuracy table backtests the population forecast only;
+the male IPV-linked burden is not estimable and renders as null, never zero; unmeasured
+is "—", never 0. Full provenance lives on `#/methods`.
+
+Checks: `.venv/bin/python -m pytest analysis/tests/ -q` (includes the platform-bundle
+JSON guards) and `node tests/areas-planning.test.js` (29 checks that the section
+arithmetic and totals reconcile with summary.json).
 
 Stage 13 **clips the prediction grid to the Nairobi county polygon** (stage 22
 output) before anything is summed. Without it, the bounding box labelled
