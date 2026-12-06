@@ -50,9 +50,13 @@ not deployed at all. Filenames are not fingerprinted (no build step), so the
 assets must revalidate; Cloudflare's edge cache is purged per deployment anyway,
 and revalidation costs a 304.
 
-`X-Robots-Tag: noindex, nofollow` and `robots.txt` keep the site reachable by
-link but out of search indexes while the thesis is unpublished. Delete both if
-that changes.
+The site is indexable: no `X-Robots-Tag` (it was `noindex, nofollow` while the
+thesis was unpublished), `robots.txt` allows every crawler and points at
+`sitemap.xml`, and `index.html` carries a canonical URL plus Open Graph tags.
+`robots.txt` and `sitemap.xml` are at the site root for crawlers — the app is
+hash-routed, so the six views are fragments of `/` rather than distinct URLs,
+and the sitemap lists the single canonical page. Splitting them into real paths
+would need prerendered HTML per route, which the no-build-step design avoids.
 
 ## Verifying a deploy
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publish the planning platform to Cloudflare Pages.
 #
-# Static bundle, no build step: index.html + css/ + js/ + data/ + _headers.
+# Static bundle, no build step: index.html + css/ + js/ + data/ + _headers +
+# robots.txt + sitemap.xml.
 # shots/ is excluded — it is verification output, not site content.
 #
 # Requires wrangler auth (one-off: `npx wrangler@4 login`) against the account
@@ -15,7 +16,7 @@ STAGE=".deploy"
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-cp index.html _headers robots.txt "$STAGE"/
+cp index.html _headers robots.txt sitemap.xml "$STAGE"/
 cp -R css js data "$STAGE"/
 
 commit=$(git -C .. rev-parse --short HEAD 2>/dev/null || echo manual)
