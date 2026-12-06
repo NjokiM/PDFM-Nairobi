@@ -53,6 +53,10 @@ export class MapView {
     window.addEventListener("resize", () => this.draw());
   }
 
+  // Bounds of the data itself; the first paint that knows the canvas size frames
+  // them, and the home button returns here instead of a hard-coded window.
+  setExtent(bbox) { this._extent = bbox; this._fitted = false; }
+
   setCells(cells) { this.cells = cells; }
   setFacilities(f) { this.facilities = f; }
   setClusters(c) { this.clusters = c; }
@@ -120,6 +124,7 @@ export class MapView {
       canvas.height = canvas.clientHeight * dpr;
       proj.resize(canvas.clientWidth, canvas.clientHeight, dpr);
     }
+    if (this._extent && !this._fitted) { proj.fitBounds(this._extent); this._fitted = true; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, proj.w, proj.h);
 

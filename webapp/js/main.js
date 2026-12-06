@@ -76,6 +76,19 @@ export async function initMap(root) {
   // County + sub-county (+ ward) frame — county outline, sub-county lines,
   // wards only when zoomed. Without it the cells float on empty axes.
   view.setBoundaries(adminDoc.features ?? []);
+  // Frame on the data, not a hard-coded window. The county reaches 37.09E while
+  // the old fixed view stopped at 37.07E, so the map shipped with its east edge
+  // cut off and half the canvas empty above.
+  {
+    let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+    const grow = (lon, lat) => {
+      if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon;
+      if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat;
+    };
+    for (const c of Object.values(cells)) grow(c.lon, c.lat);
+    for (const f of adminDoc.features ?? []) for (const ring of f.rings ?? []) for (const [lon, lat] of ring) grow(lon, lat);
+    if (Number.isFinite(minLon)) view.setExtent({ minLon, minLat, maxLon, maxLat });
+  }
   view.onPick = (c) => selectCell(c);
   view.setClusters([]);
 
