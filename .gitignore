@@ -18,3 +18,28 @@ webapp/.wrangler/
 # refresh: keep the lockfile and reports, ignore any downloaded payloads
 refresh/.downloads/
 analysis/cache/worldpop_v2/
+
+# ---------------------------------------------------------------------------
+# DHS restricted microdata. NEVER commit these.
+# The DHS Program terms of use forbid re-distributing micro-level data, either
+# directly or inside any tool or dashboard. That covers the cluster GPS files
+# and every extract built from them (cluster IDs carry coordinates). The
+# county-level aggregates we do publish are in analysis/out/*county*.
+# See DATA_SOURCES.md. You must register at dhsprogram.com to obtain these.
+# ---------------------------------------------------------------------------
+Data/
+analysis/data-code/*
+!analysis/data-code/code.R
+!analysis/data-code/recoded.do
+!analysis/data-code/outcome_converted.qmd
+
+# Cluster-level outputs derived from the above -- same restriction.
+analysis/out/mh_cluster_outcomes.csv
+analysis/out/pop_series_clusters.csv
+analysis/out/panel_clusters.parquet
+analysis/out/embeddings_clusters.parquet
+analysis/out/gbv_mh_cluster_linkage.csv
+
+# Third-party documents: linked, not redistributed.
+Reports/Mary Muthee_finalReport.pdf
+2411.07207v4.pdf

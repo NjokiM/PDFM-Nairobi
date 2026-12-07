@@ -37,7 +37,7 @@ These may not be redistributed. Raw files are held locally and git-ignored; only
 - Licence: RESTRICTED - DHS Terms of Use, no redistribution
 - Terms: https://dhsprogram.com/data/terms-of-use.cfm
 - Consumed by: 01_build_panel.py, 15_s2_clusters.py, 16_mh_forecast.py, 19_gbv_linkage.py
-- Local artifacts (never committed): Data/GPS dataset/, Data/KE_2022_DHS_09242023_959_193785/, Data/Original Raw data/, analysis/data-code/Cluster Level_residence.csv, analysis/out/mh_cluster_outcomes.csv, analysis/out/pop_series_clusters.csv, analysis/out/panel_clusters.parquet, Data/kegc8afl_clusters.csv
+- Local artifacts (never committed): Data/GPS dataset/, Data/KE_2022_DHS_09242023_959_193785/, Data/Original Raw data/, analysis/data-code/*.csv (cluster-level DHS extracts), analysis/data-code/*.xlsx, .RData, .Rhistory, analysis/out/mh_cluster_outcomes.csv, analysis/out/pop_series_clusters.csv, analysis/out/panel_clusters.parquet, analysis/out/embeddings_clusters.parquet, analysis/out/gbv_mh_cluster_linkage.csv, Data/kegc8afl_clusters.csv
 - Note: Coordinates joined to IPV outcomes, at a finer resolution than DHS displacement. The Terms of Use bar redistribution 'directly or within any tool/dashboard'. Must stay off the public repo; derived county aggregates are fine.
 
 ### Google Trends (PDFM search signals)
