@@ -1,0 +1,88 @@
+{
+  "generated_at": "2026-12-07T17:36:20+00:00",
+  "previous_run": "2026-12-07T17:22:02+00:00",
+  "verdict": "ok",
+  "counts": {
+    "ok": 10,
+    "drift": 0,
+    "skip": 1,
+    "break": 0
+  },
+  "critical_breaks": [],
+  "new_data": [],
+  "unreachable": [],
+  "sources": [],
+  "checks": [
+    {
+      "name": "rate_stability",
+      "status": "ok",
+      "detail": "effective rates constant across years and within bounds (diagnosis/men 0.0472; diagnosis/women 0.0322; ipv_linked/women 0.1728)",
+      "critical": false
+    },
+    {
+      "name": "male_ipv_not_invented",
+      "status": "ok",
+      "detail": "ipv_linked surface correctly emits null for men (unmeasured, not zero)",
+      "critical": false
+    },
+    {
+      "name": "treated_le_burden",
+      "status": "ok",
+      "detail": "treated never exceeds burden in any year/sex",
+      "critical": false
+    },
+    {
+      "name": "burden_total",
+      "status": "ok",
+      "detail": "burden_total equals the sum of non-null sex components",
+      "critical": false
+    },
+    {
+      "name": "cell_sums",
+      "status": "ok",
+      "detail": "20 (year, surface) groups reconcile: cell sums equal the summary totals",
+      "critical": false
+    },
+    {
+      "name": "population_vs_lock",
+      "status": "ok",
+      "detail": "2021/2030 populations within tolerance of the lockfile",
+      "critical": false
+    },
+    {
+      "name": "kdhs_parse_vs_published",
+      "status": "ok",
+      "detail": "parsed weighted totals match published; 47 counties",
+      "critical": false
+    },
+    {
+      "name": "nairobi_rates_agree",
+      "status": "ok",
+      "detail": "Nairobi rates consistent (women 3.0%, men 4.4%)",
+      "critical": false
+    },
+    {
+      "name": "mh_facility_count",
+      "status": "ok",
+      "detail": "5 defensible MH facilities (unchanged)",
+      "critical": false
+    },
+    {
+      "name": "admin_boundaries",
+      "status": "ok",
+      "detail": "admin boundary report PASS",
+      "critical": false
+    },
+    {
+      "name": "cache_freshness",
+      "status": "skip",
+      "detail": "offline mode: no upstream release dates to compare",
+      "critical": false
+    }
+  ],
+  "drifted": [],
+  "probe_errors": [],
+  "actionable": [
+    "worldpop-2021plus"
+  ]
+}
