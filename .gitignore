@@ -14,3 +14,7 @@ analysis/out/pop_stage*.log
 webapp/shots/
 webapp/.deploy/
 webapp/.wrangler/
+
+# refresh: keep the lockfile and reports, ignore any downloaded payloads
+refresh/.downloads/
+analysis/cache/worldpop_v2/

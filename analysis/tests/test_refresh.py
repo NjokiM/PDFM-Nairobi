@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""
+test_refresh.py -- pins the behaviour of the quarterly data-integrity layer.
+
+The refresh module exists to catch silent upstream changes and to stop the
+three bugs this thesis already had from coming back. These tests are offline:
+every network probe is monkeypatched, so the suite is fast and deterministic.
+
+What is pinned here
+-------------------
+1. Registry sanity -- unique ids, a licence on every source, and the DHS
+   entries marked non-redistributable (the whole reason the purge exists).
+2. Probe parsing -- HDX / dir-listing / DHS payloads become the fingerprint
+   we expect, and a 5xx is an ERROR rather than a silent pass.
+3. Reconcile -- a fabricated male IPV burden, a broken rate, and matched
+   KDHS totals are each classified correctly.
+4. Report -- the verdict in the markdown matches the payload.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from refresh import probe as probe_mod          # noqa: E402
+from refresh import reconcile as rec_mod        # noqa: E402
+from refresh import report as report_mod        # noqa: E402
+from refresh.registry import BY_ID, SOURCES     # noqa: E402
+
+
+# ------------------------------------------------------------- registry ---
+
+def test_registry_ids_unique():
+    ids = [e.id for e in SOURCES]
+    assert len(ids) == len(set(ids)), "duplicate source id in registry"
+
+
+def test_every_source_declares_a_licence():
+    for e in SOURCES:
+        assert e.licence, f"{e.id} has no licence"
+        assert e.licence_url.startswith("http"), f"{e.id} has no licence URL"
+        assert e.cadence in {"static", "annual", "continuous", "model"}, e.id
+
+
+def test_dhs_sources_are_not_redistributable():
+    """The DHS Terms of Use bar redistribution -- the purge depends on this."""
+    assert BY_ID["dhs-api"].redistributable is False
+    assert BY_ID["google-trends"].redistributable is False
+
+
+def test_probe_kinds_are_known():
+    known = {"head", "status", "hdx", "dhs", "dirls", "localfile"}
+    for e in SOURCES:
+        assert e.probe["kind"] in known, f"{e.id} uses unknown probe kind"
+
+
+# ---------------------------------------------------------------- probes ---
+
+def test_hdx_probe_parses_payload(monkeypatch):
+    payload = {"result": {
+        "metadata_modified": "2026-11-23T09:37:54",
+        "license_id": "cc-by-igo",
+        "resources": [
+            {"name": "k.shp.zip", "format": "SHP",
+             "created": "2026-08-14T07:15:03", "last_modified": ""},
+        ],
+    }}
+    monkeypatch.setattr(probe_mod, "_get",
+                        lambda u, m="GET": (200, {}, json.dumps(payload).encode()))
+    r = probe_mod.probe_hdx("cod-ab-ken")
+    assert r["status"] == "ok"
+    assert r["fingerprint"]["metadata_modified"] == "2026-11-23T09:37:54"
+    assert r["fingerprint"]["licence_id"] == "cc-by-igo"
+    assert r["fingerprint"]["resources"]
+
+
+def test_status_probe_5xx_is_error(monkeypatch):
+    monkeypatch.setattr(probe_mod, "_get",
+                        lambda u, m="GET": (502, {}, b""))
+    r = probe_mod.probe_status("https://example.test")
+    assert r["status"] == "error"
+    assert "502" in r["detail"]
+
+
+def test_status_probe_4xx_is_not_a_failure(monkeypatch):
+    """A bot wall on a landing page is not evidence of a data change."""
+    monkeypatch.setattr(probe_mod, "_get",
+                        lambda u, m="GET": (403, {}, b""))
+    assert probe_mod.probe_status("https://example.test")["status"] == "ok"
+
+
+def test_dirls_probe_detects_new_year(monkeypatch):
+    """A year directory beyond what we cache must surface as NEW DATA."""
+    index = {2021: ["ken_ppp_2021_1km_UNadj.tif"],
+             2022: ["ken_ppp_2022_1km_UNadj.tif"],
+             2023: ["ken_ppp_2023_1km_UNadj.tif"],
+             2024: []}
+
+    def fake_get(url, method="GET"):
+        for year, files in index.items():
+            if f"/{year}/KEN/" in url:
+                if not files:
+                    return 404, {}, b""
+                body = "".join(f'<a href="{f}">{f}</a>' for f in files)
+                return 200, {}, body.encode()
+        return 404, {}, b""
+
+    monkeypatch.setattr(probe_mod, "_get", fake_get)
+    spec = {"url": "https://x/2021/KEN/", "pattern": r"ken_ppp_\d{4}_1km_UNadj\.tif",
+            "year_dir_base": "https://x", "max_year_probe": 2,
+            "_expected_year": 2022}
+    r = probe_mod.probe_dirls(spec)
+    assert r["status"] == "ok"
+    assert any("2023" in n for n in r["novel"]), r
+
+
+def test_dirls_probe_empty_listing_is_error(monkeypatch):
+    monkeypatch.setattr(probe_mod, "_get", lambda u, m="GET": (404, {}, b""))
+    r = probe_mod.probe_dirls({"url": "https://x/", "pattern": r".*"})
+    assert r["status"] == "error"
+
+
+# ------------------------------------------------------------- reconcile ---
+
+def _summary(ipv_men=None, rate_drift=False):
+    """A minimal by_year block shaped like stage 16's real output."""
+    rows = []
+    for i, year in enumerate((2021, 2030)):
+        pop = 1_000_000.0
+        w_rate = 0.03 * (1.1 if (rate_drift and i == 1) else 1.0)
+        rows.append({
+            "year": year, "surface": "diagnosis",
+            "population": pop, "population_women_15_49": 500_000.0,
+            "population_men_15_49": 500_000.0,
+            "burden_women": 500_000.0 * w_rate,
+            "burden_men": 500_000.0 * 0.044,
+            "burden_total": 500_000.0 * (w_rate + 0.044),
+            "treated_women": 1000.0, "treated_men": 1000.0,
+        })
+        rows.append({
+            "year": year, "surface": "ipv_linked",
+            "population": pop, "population_women_15_49": 500_000.0,
+            "population_men_15_49": 500_000.0,
+            "burden_women": 500_000.0 * 0.172,
+            "burden_men": ipv_men,
+            "burden_total": 500_000.0 * (0.172 + (ipv_men or 0) / 500_000.0),
+            "treated_women": 1000.0, "treated_men": None,
+        })
+    return {"county_rates": {"women_pct": 3.0, "men_pct": 4.4},
+            "by_year": rows, "n_cells": 196}
+
+
+def test_rate_stability_passes_on_coherent_output():
+    c = rec_mod.check_rate_stability(_summary())
+    assert c.status == "ok", c.detail
+
+
+def test_rate_stability_breaks_on_temporal_incoherence():
+    c = rec_mod.check_rate_stability(_summary(rate_drift=True))
+    assert c.status == "break"
+    assert c.critical
+
+
+def test_male_ipv_guard_catches_the_original_bug():
+    """Stage 16 once copied women's prevalence onto men, doubling the total."""
+    c = rec_mod.check_male_not_invented(_summary(ipv_men=86_000.0))
+    assert c.status == "break"
+    assert c.critical
+
+
+def test_male_ipv_guard_passes_on_null():
+    assert rec_mod.check_male_not_invented(_summary()).status == "ok"
+
+
+def test_treated_le_burden_breaks_on_impossible_treatment():
+    s = _summary()
+    s["by_year"][0]["treated_women"] = s["by_year"][0]["burden_women"] * 2
+    assert rec_mod.check_treated_le_burden(s).status == "break"
+
+
+def test_kdhs_parse_matches_published_totals():
+    kdhs = {"n_counties": 47, "parsed_weighted_women_pct": 4.016,
+            "national_women_pct": 4.0, "parsed_weighted_men_pct": 3.08,
+            "national_men_pct": 3.1}
+    assert rec_mod.check_kdhs_parse(kdhs).status == "ok"
+
+
+def test_kdhs_parse_breaks_on_county_shortfall():
+    kdhs = {"n_counties": 46, "parsed_weighted_women_pct": 4.016,
+            "national_women_pct": 4.0, "parsed_weighted_men_pct": 3.08,
+            "national_men_pct": 3.1}
+    assert rec_mod.check_kdhs_parse(kdhs).status == "break"
+
+
+def test_population_check_skips_without_a_baseline():
+    c = rec_mod.check_population_moved(_summary(), {"headline": {}})
+    assert c.status == "skip"
+
+
+def test_population_check_flags_movement_as_drift():
+    lock = {"headline": {"pop_2021": 1_200_000.0, "pop_2030": 1_300_000.0}}
+    c = rec_mod.check_population_moved(_summary(), lock)
+    assert c.status == "drift"
+
+
+def test_summarise_ignores_skip_for_verdict():
+    checks = [rec_mod.Check("a", "ok", ""), rec_mod.Check("b", "skip", "")]
+    assert rec_mod.summarise(checks)["status"] == "ok"
+
+
+def test_summarise_reports_critical_breaks():
+    checks = [rec_mod.Check("a", "ok", ""),
+              rec_mod.Check("b", "break", "", critical=True)]
+    s = rec_mod.summarise(checks)
+    assert s["status"] == "break"
+    assert s["critical_breaks"] == ["b"]
+
+
+# ---------------------------------------------------------------- report ---
+
+def test_report_markdown_verdict_matches_payload():
+    payload = {
+        "generated_at": "2026-12-07T17:00:00+00:00",
+        "previous_run": None, "verdict": "break",
+        "counts": {"ok": 2, "drift": 0, "skip": 0, "break": 1},
+        "critical_breaks": ["rate_stability"],
+        "new_data": [], "unreachable": [], "sources": [],
+        "checks": [{"name": "rate_stability", "status": "break",
+                    "detail": "x", "critical": True}],
+    }
+    md = report_mod.render_md(payload, BY_ID)
+    assert "BROKEN" in md
+    assert "rate_stability" in md
+
+
+def test_report_flags_new_data_and_actionables():
+    payload = {
+        "generated_at": "2026-12-07T17:00:00+00:00", "previous_run": None,
+        "verdict": "drift", "counts": {"ok": 1, "drift": 0, "skip": 0, "break": 0},
+        "critical_breaks": [], "unreachable": [], "checks": [], "sources": [],
+        "new_data": [{"source": "worldpop-2021plus",
+                      "detail": "WorldPop 2023 Kenya available"}],
+        "actionable": ["worldpop-2021plus"],
+    }
+    md = report_mod.render_md(payload, BY_ID)
+    assert "New data available" in md
+    assert "Standing opportunities" in md
+    assert "2023" in md

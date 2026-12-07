@@ -240,7 +240,7 @@ def main() -> int:
 
     nai_out = nai.copy()
     nai_out["source"] = "hotosm_ken_health_facilities"
-    nai_out["source_url"] = ("https://data.humdata.org/dataset/hotosm-ken-health-facilities")
+    nai_out["source_url"] = ("https://data.humdata.org/dataset/hotosm_ken_health_facilities")
     nai_out.to_csv(RAW / "nairobi_health_facilities.csv", index=False)
     nai_out[nai_out["is_mh"]].to_csv(
         RAW / "nairobi_mental_health_facilities.csv", index=False)

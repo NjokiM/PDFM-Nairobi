@@ -1,0 +1,220 @@
+{
+  "headline": {
+    "burden_diagnosis_men_2021": 69047.0,
+    "burden_diagnosis_men_2030": 73449.0,
+    "burden_diagnosis_total_2021": 117594.0,
+    "burden_diagnosis_total_2030": 125091.0,
+    "burden_diagnosis_women_2021": 48548.0,
+    "burden_diagnosis_women_2030": 51643.0,
+    "burden_ipv_linked_men_2021": null,
+    "burden_ipv_linked_men_2030": null,
+    "burden_ipv_linked_total_2021": 260261.0,
+    "burden_ipv_linked_total_2030": 277603.0,
+    "burden_ipv_linked_women_2021": 260261.0,
+    "burden_ipv_linked_women_2030": 277603.0,
+    "county_rates": {
+      "men_pct": 4.4,
+      "men_treat_pct": 20.4,
+      "women_pct": 3.0,
+      "women_treat_pct": 27.800000000000004
+    },
+    "facilities_total": 1263,
+    "mh_defensible_count": 5,
+    "n_cells": 196,
+    "pop_2021": 4724580.0,
+    "pop_2030": 5011543.0
+  },
+  "last_run": "2026-12-07T17:22:02+00:00",
+  "sources": {
+    "dhs-api": {
+      "fingerprint": {
+        "total_pages": {
+          "data": 21528,
+          "indicators": 4153
+        }
+      },
+      "recorded_at": "2026-12-07T17:21:47+00:00"
+    },
+    "dhs-gps-clusters": {
+      "fingerprint": {
+        "sha256": "7a1478cc9b11ec1895e62e3a4724714ded78932e1531002c891c3c64879aee81",
+        "size": 5413565
+      },
+      "recorded_at": "2026-12-07T17:21:47+00:00"
+    },
+    "google-trends": {
+      "fingerprint": {
+        "reachable": true
+      },
+      "recorded_at": "2026-12-07T17:22:02+00:00"
+    },
+    "hdx-cod-ab": {
+      "fingerprint": {
+        "licence_id": "cc-by-igo",
+        "metadata_modified": "2026-11-23T09:37:54.741694",
+        "resources": {
+          "ken_admin_boundaries.gdb.zip|Geodatabase": {
+            "created": "2025-12-18T17:02:09.814395",
+            "last_modified": "2026-08-14T07:14:57.451397",
+            "size": 3081945
+          },
+          "ken_admin_boundaries.geojson.zip|GeoJSON": {
+            "created": "2026-08-14T07:15:08.309184",
+            "last_modified": "2026-08-14T07:15:08.174098",
+            "size": 6957132
+          },
+          "ken_admin_boundaries.shp.zip|SHP": {
+            "created": "2026-08-14T07:15:03.947829",
+            "last_modified": "2026-08-14T07:15:02.779739",
+            "size": 6012996
+          },
+          "ken_admin_boundaries.xlsx|XLSX": {
+            "created": "2026-08-14T07:15:10.109656",
+            "last_modified": "2026-08-14T07:15:09.972587",
+            "size": 64105
+          }
+        }
+      },
+      "recorded_at": "2026-12-07T17:21:56+00:00"
+    },
+    "hdx-healthsites": {
+      "fingerprint": {
+        "licence_id": "ODbL",
+        "metadata_modified": "2026-09-29T16:11:30.307955",
+        "resources": {
+          "kenya-healthsites-csv-with-hxl-tags|CSV": {
+            "created": "2026-09-29T16:07:10.969738",
+            "last_modified": "2026-09-29T16:07:10.479055",
+            "size": 514509
+          },
+          "kenya-healthsites-csv|CSV": {
+            "created": "2026-09-29T16:07:10.969732",
+            "last_modified": "2026-09-29T16:07:10.477615",
+            "size": 513066
+          },
+          "kenya-healthsites-geojson|GeoJSON": {
+            "created": "2026-09-29T16:07:10.969736",
+            "last_modified": "2026-09-29T16:07:10.478437",
+            "size": 2532086
+          },
+          "kenya-healthsites-hxl-geojson|GeoJSON": {
+            "created": "2026-09-29T16:07:10.969743",
+            "last_modified": "2026-09-29T16:07:10.480212",
+            "size": 2910746
+          },
+          "kenya-healthsites-shp|SHP": {
+            "created": "2026-09-29T16:07:10.969741",
+            "last_modified": "2026-09-29T16:07:10.479654",
+            "size": 192267
+          }
+        }
+      },
+      "recorded_at": "2026-12-07T17:21:53+00:00"
+    },
+    "hdx-hotosm-health": {
+      "fingerprint": {
+        "licence_id": "hdx-odc-odbl",
+        "metadata_modified": "2026-12-03T09:38:31.279051",
+        "resources": {
+          "Health Facilities (OSM), GeoJSON|GeoJSON": {
+            "created": "2026-09-06T17:46:14.520714",
+            "last_modified": "2026-12-02T09:58:46",
+            "size": 234089
+          },
+          "Health Facilities (OSM), GeoPackage|Geopackage": {
+            "created": "2026-09-06T17:46:14.520705",
+            "last_modified": "2026-12-02T09:58:45.798849",
+            "size": 333738
+          },
+          "Health Facilities (OSM), GeoParquet|GeoParquet": {
+            "created": "2026-10-05T05:08:57.892871",
+            "last_modified": "2026-12-02T09:58:45.798877",
+            "size": 347380
+          },
+          "Health Facilities (OSM), KML|KML": {
+            "created": "2026-09-06T17:46:14.520711",
+            "last_modified": "2026-12-02T09:58:46",
+            "size": 257466
+          },
+          "Health Facilities (OSM), STAC Collection|JSON": {
+            "created": "2026-06-19T11:06:01.410406",
+            "last_modified": "2026-12-02T09:58:46",
+            "size": 6323
+          },
+          "Health Facilities (OSM), Shapefile|SHP": {
+            "created": "2026-09-06T17:46:14.520709",
+            "last_modified": "2026-12-02T09:58:45.798923",
+            "size": 305585
+          },
+          "Health Facilities (OSM), Vector Tiles (PMTiles)|PMTiles": {
+            "created": "2026-10-05T05:08:57.892875",
+            "last_modified": "2026-12-02T09:58:46",
+            "size": 1400116
+          },
+          "Health Facilities, Data Quality Report|HTML": {
+            "created": "2026-10-13T09:29:58.366000",
+            "last_modified": "2026-12-02T09:58:51.050514",
+            "size": 37284
+          }
+        }
+      },
+      "recorded_at": "2026-12-07T17:21:55+00:00"
+    },
+    "hdx-wards": {
+      "fingerprint": {
+        "licence_id": "cc-by",
+        "metadata_modified": "2025-02-25T20:24:10.617538",
+        "resources": {
+          "Kenya_Wards.zip|SHP": {
+            "created": "2017-03-01T14:27:17.336010",
+            "last_modified": "2017-03-01T14:28:05.319485",
+            "size": 17402535
+          }
+        }
+      },
+      "recorded_at": "2026-12-07T17:21:57+00:00"
+    },
+    "kdhs-2022-report": {
+      "fingerprint": {
+        "sha256": "47b7ace10bc932d9591ea45c353522c621ff88e762e6a62d267873b00b45eee6",
+        "size": 20459167
+      },
+      "recorded_at": "2026-12-07T17:21:47+00:00"
+    },
+    "osm-overpass": {
+      "fingerprint": {
+        "reachable": true
+      },
+      "recorded_at": "2026-12-07T17:14:29+00:00"
+    },
+    "timesfm-weights": {
+      "fingerprint": {
+        "reachable": true
+      },
+      "recorded_at": "2026-12-07T17:22:02+00:00"
+    },
+    "worldpop-2000-2020": {
+      "fingerprint": {
+        "file_count": 1,
+        "files": [
+          "ken_ppp_2020_1km_Aggregated_UNadj.tif"
+        ]
+      },
+      "recorded_at": "2026-12-07T17:21:48+00:00"
+    },
+    "worldpop-2021plus": {
+      "fingerprint": {
+        "file_count": 1,
+        "files": [
+          "ken_ppp_2021_1km_UNadj.tif"
+        ],
+        "year_dirs_present": [
+          2021,
+          2022
+        ]
+      },
+      "recorded_at": "2026-12-07T17:21:51+00:00"
+    }
+  },
+  "version": 1
+}
