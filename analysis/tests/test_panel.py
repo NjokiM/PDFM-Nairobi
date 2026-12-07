@@ -24,7 +24,8 @@ PANEL = OUT / "panel_clusters.parquet"
 EMB = OUT / "embeddings_clusters.parquet"
 
 pytestmark = pytest.mark.skipif(
-    not PANEL.exists(), reason="run analysis/01_build_panel.py first"
+    not PANEL.exists(),
+    reason="needs DHS restricted microdata, which is not redistributable (see DATA_SOURCES.md)",
 )
 
 
@@ -36,7 +37,7 @@ def panel() -> pd.DataFrame:
 @pytest.fixture(scope="module")
 def emb() -> pd.DataFrame:
     if not EMB.exists():
-        pytest.skip("run analysis/02_embeddings.py first")
+        pytest.skip("needs DHS restricted microdata, which is not redistributable")
     return pd.read_parquet(EMB)
 
 

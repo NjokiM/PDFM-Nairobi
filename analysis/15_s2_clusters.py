@@ -24,6 +24,11 @@ import s2sphere
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "analysis" / "out"
 DATA = ROOT / "data"
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from restricted import require  # noqa: E402
+
+require(OUT / "panel_clusters.parquet", OUT / "embeddings_clusters.parquet", stage="15_s2_clusters.py")
 DATA.mkdir(parents=True, exist_ok=True)
 
 LEVEL = 12

@@ -57,6 +57,11 @@ import pandas as pd
 warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "analysis" / "out"
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from restricted import require  # noqa: E402
+
+require(ROOT / "data" / "kegc8afl_clusters.csv", stage="17_facilities.py")
 RAW = ROOT / "data" / "raw"
 
 GEOJSON = RAW / "hotosm_health" / "health_facilities.geojson"

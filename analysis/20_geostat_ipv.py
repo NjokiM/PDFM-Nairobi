@@ -45,6 +45,11 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "analysis" / "out"
 DATA = ROOT / "analysis" / "data-code"
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from restricted import require  # noqa: E402
+
+require(DATA / "pred_grid_6km.csv", stage="20_geostat_ipv.py")
+
 SEED = 20221202
 # code.R: par0 <- c(coef(glm.fit), 0.1126889, 295057.6, 0.02007121)
 #   sigma2 = 0.1127, phi = 295 057.6 m (295 km)

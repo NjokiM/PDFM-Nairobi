@@ -40,6 +40,18 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 STRATA = ["Education", "employment", "wealth", "marital", "media", "alcohol"]
 
+# The DHS cluster extract is not redistributable, so a fresh clone will not have
+# it. Fail with one actionable line rather than a FileNotFoundError from pandas.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from restricted import require  # noqa: E402
+
+require(
+    DATA / "KEGE8AFL" / "KEGE8AFL.shp",
+    CODEC / "outcome_converted.csv",
+    CODEC / "Cluster Level_residence.csv",
+    stage="01_build_panel.py",
+)
+
 inventory: list[dict] = []
 
 
