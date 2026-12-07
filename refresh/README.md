@@ -145,12 +145,35 @@ Probe kinds available: `hdx` (CKAN metadata), `head` (ETag/size), `status`
 
 ## Scheduling
 
-The quarterly job is registered with `cron_manage`. It runs `--refresh` so
-that a moved source re-derives its dependents in the same pass, then leaves
-the report in `analysis/refresh_reports/LATEST.md`.
+Quarterly, on the 1st of January, April, July and October at 06:00 EAT
+(`0 6 1 1,4,7,10 *`, tz `Africa/Nairobi`), via the OpenCrabs job
+**PDFM Nairobi quarterly data refresh** (`cron_manage`, id
+`629cfa7b-14e2-47f6-8d85-c98de6feb2cc`).
 
-A run that exits `2` must not be followed by a push. That ordering lives in
-the wrapper script, not in this module -- by design, so the check stays pure.
+Everything the schedule does goes through one entry point:
+
+```bash
+./refresh/quarterly.sh --refresh
+```
+
+The script picks `.venv/bin/python` if present, runs `refresh.run`, and
+translates the exit code into an instruction the agent can act on. It holds no
+logic of its own -- the checks stay in `reconcile.py`.
+
+| Exit | Meaning | What the job does next |
+|------|---------|------------------------|
+| `0` | all clear | commits the new report, nothing else |
+| `1` | unreachable source or drift needing a judgement call | commits the report, states whether the published figures still hold |
+| `2` | BREAK -- published numbers no longer reconcile | stops: no commit, no push, no deploy, reports what broke |
+
+**Ordering matters: a run that exits `2` must never be followed by a push or a
+redeploy.** That is the whole point of the gate -- a silent BREAK means the app
+is serving figures the data no longer supports. The job is deliberately not
+given push rights; it verifies and reports, and shipping stays a human decision.
+
+Reports are timestamped and `LATEST.md` always points at the newest. Only the
+last `KEEP_REPORTS` (12) runs are retained, so three years of quarters cannot
+pile up in git.
 
 ---
 
