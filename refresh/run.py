@@ -216,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
         probes = [probe_mod.probe(e) for e in sources]
         probes = compare(lock, probes)
 
-    checks = rec_mod.run_all(lock)
+    checks = rec_mod.run_all(lock, probes, BY_ID)
     summary = rec_mod.summarise(checks)
 
     # Fold probe problems into the verdict.

@@ -1,10 +1,10 @@
 # Data refresh report
 
-**Generated:** 2026-12-07T17:22:31+00:00  
+**Generated:** 2026-12-07T17:28:42+00:00  
 **Previous run:** 2026-12-07T17:22:02+00:00  
 **Verdict:** **INCOMPLETE - retry the unreachable sources**
 
-BREAK: 0  |  drift: 0  |  ok: 9
+BREAK: 0  |  drift: 0  |  ok: 11
 
 ## Standing opportunities
 
@@ -26,11 +26,13 @@ These could not be probed. Absence of news is not evidence of no change - retry 
 | male_ipv_not_invented | OK | ipv_linked surface correctly emits null for men (unmeasured, not zero) |
 | treated_le_burden | OK | treated never exceeds burden in any year/sex |
 | burden_total | OK | burden_total equals the sum of non-null sex components |
+| cell_sums | OK | 20 (year, surface) groups reconcile: cell sums equal the summary totals |
 | population_vs_lock | OK | 2021/2030 populations within tolerance of the lockfile |
 | kdhs_parse_vs_published | OK | parsed weighted totals match published; 47 counties |
 | nairobi_rates_agree | OK | Nairobi rates consistent (women 3.0%, men 4.4%) |
 | mh_facility_count | OK | 5 defensible MH facilities (unchanged) |
 | admin_boundaries | OK | admin boundary report PASS |
+| cache_freshness | OK | 4 cached file(s) at or newer than the upstream release date |
 
 ## Sources
 

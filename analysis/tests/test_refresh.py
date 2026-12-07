@@ -251,3 +251,111 @@ def test_report_flags_new_data_and_actionables():
     assert "New data available" in md
     assert "Standing opportunities" in md
     assert "2023" in md
+
+# ------------------------------------------------- cell sums / freshness ---
+
+def _write_cells(path, rows):
+    """Write a minimal cell-level CSV in the shape stage 16 emits."""
+    lines = ["s2_l12,year,surface,population,rate_women,rate_men,"
+             "burden_women,burden_men,treated_women,treated_men"]
+    for r in rows:
+        lines.append(
+            f"{r['cell']},{r['year']},{r['surface']},{r['pop']},0.1,,"
+            f"{r['bw']},{r.get('bm','')},1,"
+        )
+    path.write_text("\n".join(lines) + "\n")
+
+
+def test_cell_sums_reconcile_with_summary(tmp_path, monkeypatch):
+    rows = [
+        {"cell": "a", "year": 2021, "surface": "ipv_linked",
+         "pop": 600.0, "bw": 60.0},
+        {"cell": "b", "year": 2021, "surface": "ipv_linked",
+         "pop": 400.0, "bw": 40.0},
+    ]
+    _write_cells(tmp_path / "nairobi_mh_burden_2021_2030.csv", rows)
+    monkeypatch.setattr(rec_mod, "OUT", tmp_path)
+    summ = {"by_year": [{"year": 2021, "surface": "ipv_linked",
+                         "population": 1000.0, "burden_women": 100.0,
+                         "burden_men": None}]}
+    c = rec_mod.check_cell_sums(summ)
+    assert c.status == "ok", c.detail
+
+
+def test_cell_sums_break_on_hand_edited_summary(tmp_path, monkeypatch):
+    """A summary that no longer equals its own cells must fail loudly."""
+    rows = [{"cell": "a", "year": 2021, "surface": "ipv_linked",
+             "pop": 1000.0, "bw": 100.0}]
+    _write_cells(tmp_path / "nairobi_mh_burden_2021_2030.csv", rows)
+    monkeypatch.setattr(rec_mod, "OUT", tmp_path)
+    summ = {"by_year": [{"year": 2021, "surface": "ipv_linked",
+                         "population": 1000.0, "burden_women": 999.0,
+                         "burden_men": None}]}
+    c = rec_mod.check_cell_sums(summ)
+    assert c.status == "break"
+    assert c.critical
+
+
+def test_cell_sums_break_when_male_burden_hidden_in_cells(tmp_path, monkeypatch):
+    """Cells carrying a male burden the summary reports as null is a break."""
+    rows = [{"cell": "a", "year": 2021, "surface": "ipv_linked",
+             "pop": 1000.0, "bw": 100.0, "bm": 80.0}]
+    _write_cells(tmp_path / "nairobi_mh_burden_2021_2030.csv", rows)
+    monkeypatch.setattr(rec_mod, "OUT", tmp_path)
+    summ = {"by_year": [{"year": 2021, "surface": "ipv_linked",
+                         "population": 1000.0, "burden_women": 100.0,
+                         "burden_men": None}]}
+    c = rec_mod.check_cell_sums(summ)
+    assert c.status == "break"
+
+
+def test_cache_freshness_flags_a_stale_cache(tmp_path, monkeypatch):
+    cached = tmp_path / "data.geojson"
+    cached.write_text("{}")
+    # Backdate the cached file to well before the release.
+    import os
+    old = 1_600_000_000
+    os.utime(cached, (old, old))
+
+    from refresh.registry import Entry
+    entry = Entry(id="x", name="X", kind="dataset", licence="CC0",
+                  licence_url="https://x", redistributable=True,
+                  cadence="continuous", url="https://x",
+                  probe={"kind": "hdx", "dataset": "x"},
+                  artifacts=(str(cached),))
+    probes = [{"source_id": "x", "status": "ok",
+               "fingerprint": {"metadata_modified": "2026-12-01T00:00:00",
+                               "resources": {"f": {"created": "2026-12-01T00:00:00"}}}}]
+    c = rec_mod.check_cache_freshness(probes, {"x": entry})
+    assert c.status == "drift"
+    assert c.values["stale"][0]["source"] == "x"
+
+
+def test_cache_freshness_ok_when_same_day(tmp_path):
+    """A same-day cache must not be called stale (timezone, not staleness)."""
+    from datetime import datetime, timezone
+    from refresh.registry import Entry
+
+    cached = tmp_path / "data.geojson"
+    cached.write_text("{}")
+    stamp = "2026-12-01T07:15:00"
+    epoch = datetime.fromisoformat(stamp).replace(tzinfo=timezone.utc).timestamp()
+    import os
+    os.utime(cached, (epoch + 7200, epoch + 7200))   # +2h: still the same day
+
+    entry = Entry(id="x", name="X", kind="dataset", licence="CC0",
+                  licence_url="https://x", redistributable=True,
+                  cadence="continuous", url="https://x",
+                  probe={"kind": "hdx", "dataset": "x"},
+                  artifacts=(str(cached),))
+    probes = [{"source_id": "x", "status": "ok",
+               "fingerprint": {"resources": {"f": {"created": stamp}}}}]
+    assert rec_mod.check_cache_freshness(probes, {"x": entry}).status == "ok"
+
+
+def test_cache_freshness_skips_unreachable_sources():
+    """An unreachable probe must not be read as 'fresh' or 'stale'."""
+    c = rec_mod.check_cache_freshness(
+        [{"source_id": "x", "status": "error", "fingerprint": {}}],
+        {"x": object()})
+    assert c.status == "ok"     # nothing checked, nothing claimed stale

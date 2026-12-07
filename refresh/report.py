@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPORT_DIR = Path("analysis/refresh_reports")
+KEEP_REPORTS = 12          # three years of quarterly history
 
 BADGE = {"ok": "OK", "drift": "DRIFT", "break": "BREAK",
          "error": "ERROR", "skip": "skip", "new": "NEW DATA"}
@@ -160,6 +161,24 @@ def _as_checks(rows):
     return [_C(r) for r in rows]
 
 
+def _prune(keep: int = KEEP_REPORTS) -> list[Path]:
+    """Drop the oldest timestamped reports; keep LATEST.md untouched."""
+    stamped = sorted(p for p in REPORT_DIR.glob("2*Z.*"))
+    if len(stamped) <= keep * 2:
+        return []
+    # Reports come in .json/.md pairs; keep the newest `keep` pairs.
+    pairs = sorted({p.stem[:13] for p in stamped})
+    doomed = pairs[:-keep]
+    removed = []
+    for stem in doomed:
+        for ext in (".json", ".md"):
+            f = REPORT_DIR / f"{stem}{ext}"
+            if f.exists():
+                f.unlink()
+                removed.append(f)
+    return removed
+
+
 def write(payload: dict, registry_by_id: dict) -> tuple[Path, Path]:
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     stamp = payload["generated_at"].replace(":", "").replace("-", "")[:13]
@@ -169,6 +188,7 @@ def write(payload: dict, registry_by_id: dict) -> tuple[Path, Path]:
     jpath.write_text(json.dumps(payload, indent=2))
     mpath.write_text(md)
     (REPORT_DIR / "LATEST.md").write_text(md)
+    _prune()
     return jpath, mpath
 
 

@@ -277,9 +277,151 @@ def check_admin(admin: dict) -> Check:
                  critical=(status == "break"))
 
 
+def check_cell_sums(summ: dict) -> Check:
+    """Re-derive the summary by summing the cell-level output.
+
+    This is the only check that validates the headline against a DIFFERENT
+    aggregation path: nairobi_mh_burden_2021_2030.csv is per S2 cell, while
+    the summary is per year. If someone hand-edited the summary, or a rerun
+    wrote cells without regenerating it, the two diverge here.
+
+    Uses csv, not pandas, so the reconciler has no heavy dependencies.
+    """
+    import csv
+
+    path = OUT / "nairobi_mh_burden_2021_2030.csv"
+    if not path.exists():
+        return Check("cell_sums", "skip",
+                     "nairobi_mh_burden_2021_2030.csv not present")
+
+    sums: dict[tuple[int, str], dict[str, float]] = {}
+    with path.open(newline="") as fh:
+        for row in csv.DictReader(fh):
+            try:
+                key = (int(row["year"]), row["surface"])
+            except (KeyError, ValueError):
+                return Check("cell_sums", "break",
+                             "cell CSV has an unparseable year/surface column",
+                             critical=True)
+            acc = sums.setdefault(key, {"pop": 0.0, "w": 0.0, "m": 0.0, "n": 0})
+            acc["n"] += 1
+            for col, tag in (("population", "pop"),
+                             ("burden_women", "w"), ("burden_men", "m")):
+                val = row.get(col, "")
+                if val not in ("", None):
+                    try:
+                        acc[tag] += float(val)
+                    except ValueError:
+                        pass
+
+    mismatches = []
+    for row in summ.get("by_year", []):
+        key = (row.get("year"), row.get("surface"))
+        got = sums.get(key)
+        if got is None:
+            mismatches.append((key, "no cell rows for this year/surface"))
+            continue
+        for field, tag, tol in (("population", "pop", 2.0),
+                                ("burden_women", "w", 2.0),
+                                ("burden_men", "m", 2.0)):
+            declared, computed = row.get(field), got[tag]
+            if declared is None:
+                if computed > tol:
+                    mismatches.append((key, f"{field} null but cells sum "
+                                            f"{computed:.0f}"))
+                continue
+            if abs(float(declared) - computed) > max(tol, abs(computed) * 0.005):
+                mismatches.append((key, f"{field} summary={declared} "
+                                        f"cells={computed:.1f}"))
+
+    if mismatches:
+        return Check("cell_sums", "break",
+                     f"summary disagrees with cell-level sums in "
+                     f"{len(mismatches)} place(s): {mismatches[:3]}",
+                     {"mismatches": mismatches[:10]}, critical=True)
+    return Check("cell_sums", "ok",
+                 f"{len(sums)} (year, surface) groups reconcile: cell sums "
+                 f"equal the summary totals",
+                 {"groups": len(sums)})
+
+
+def check_cache_freshness(probes: list[dict], registry_by_id: dict) -> Check:
+    """Is our cached copy older than the current upstream release?
+
+    The probes tell us what upstream HAS. This compares that against the mtime
+    of the file we actually used, so a stale cache is caught even when the
+    fingerprint was seeded from the same stale state.
+
+    Only meaningful where upstream publishes a release date (HDX does).
+    """
+    from datetime import datetime, timezone
+
+    stale, checked = [], 0
+    for p in probes:
+        if p.get("status") != "ok":
+            continue
+        fp = p.get("fingerprint") or {}
+        # Prefer the newest RESOURCE publish date: metadata_modified changes
+        # when someone edits a description, which is not a data release.
+        release = None
+        resources = fp.get("resources")
+        if isinstance(resources, dict) and resources:
+            stamps = [r.get("created") or r.get("last_modified") or ""
+                      for r in resources.values()]
+            stamps = [s for s in stamps if s]
+            if stamps:
+                release = max(stamps)
+        if not release:
+            release = fp.get("metadata_modified")
+        if not release:
+            continue
+        entry = registry_by_id.get(p.get("source_id"))
+        if entry is None:
+            continue
+        cached = None
+        for art in entry.artifacts:
+            if "*" in art or art.endswith("/"):
+                continue
+            candidate = Path(art)
+            if candidate.exists() and candidate.is_file():
+                cached = candidate
+                break
+        if cached is None:
+            continue
+        checked += 1
+        try:
+            rel = datetime.fromisoformat(release.replace("Z", "+00:00"))
+            if rel.tzinfo is None:
+                rel = rel.replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        mtime = datetime.fromtimestamp(cached.stat().st_mtime, tz=timezone.utc)
+        # Compare DATES, not instants: the cache was written in local time and
+        # the release stamp is UTC, so same-day means current. Stale requires
+        # the cached copy to be a full day behind the published release.
+        if mtime.date() < rel.date():
+            stale.append({
+                "source": entry.id,
+                "cached_file": str(cached),
+                "cached_mtime": mtime.date().isoformat(),
+                "upstream_release": rel.date().isoformat(),
+            })
+
+    if stale:
+        return Check("cache_freshness", "drift",
+                     f"{len(stale)} cached file(s) predate the current "
+                     f"upstream release: "
+                     f"{[(s['source'], s['cached_mtime']) for s in stale]}",
+                     {"stale": stale})
+    return Check("cache_freshness", "ok",
+                 f"{checked} cached file(s) at or newer than the upstream "
+                 f"release date")
+
+
 # ------------------------------------------------------------------ api ---
 
-def run_all(lock: dict) -> list[Check]:
+def run_all(lock: dict, probes: list[dict] | None = None,
+            registry_by_id: dict | None = None) -> list[Check]:
     """Run every available check. Missing artifacts become 'skip', not fail."""
     checks: list[Check] = []
     summ = _load("nairobi_mh_forecast_summary.json")
@@ -292,6 +434,7 @@ def run_all(lock: dict) -> list[Check]:
         checks.append(check_male_not_invented(summ))
         checks.append(check_treated_le_burden(summ))
         checks.append(check_burden_total(summ))
+        checks.append(check_cell_sums(summ))
         checks.append(check_population_moved(summ, lock))
     else:
         checks.append(Check("forecast_summary", "skip",
@@ -316,6 +459,12 @@ def run_all(lock: dict) -> list[Check]:
     else:
         checks.append(Check("admin_boundaries", "skip",
                             "nairobi_admin_report.json not present"))
+
+    if probes and registry_by_id:
+        checks.append(check_cache_freshness(probes, registry_by_id))
+    else:
+        checks.append(Check("cache_freshness", "skip",
+                            "offline mode: no upstream release dates to compare"))
 
     return checks
 
