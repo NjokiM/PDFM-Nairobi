@@ -14,9 +14,31 @@ PROBE KINDS
 {"kind": "hdx", "dataset": "<slug>"}          HDX CKAN package_show
 {"kind": "head", "url": "<url>"}              HEAD -> etag/last-modified/length
 {"kind": "status", "url": "<url>"}            status only (unstable APIs)
+        optional "mirrors": ["<url>", ...]    fall-through hosts tried in
+                                             order when the primary returns a
+                                             5xx or times out. Which host
+                                             answered is reported in the
+                                             detail but NEVER in the
+                                             fingerprint -- a mirror rotation
+                                             is routing, not a data change,
+                                             and would show up as false drift.
 {"kind": "dhs", "country": "KE"}              DHS indicator + data page counts
 {"kind": "dirls", "url": "<dir>", "pattern": "<regex>"}   Apache index listing
 {"kind": "localfile", "path": "<path>"}       local sha256 only
+
+FETCH SPECS
+-----------
+A probe tells you WHAT moved. A fetch spec tells the refresh how to pull the
+new version into the cache, so a quarterly run can actually update the data
+instead of only reporting that it changed.
+
+{"kind": "hdx", "dataset": "<slug>", "resource": "<resource name>",
+ "archive": "<path to keep the raw download>",
+ "members": {"<member in archive>": "<destination>"}}   extract these members
+ "extract_to": "<dir>"}                    or extract everything into a dir
+
+Only the cache is written. Derived outputs (analysis/out, webapp/data) are
+rebuilt by the analysis stages, never by the fetcher.
 """
 from __future__ import annotations
 
@@ -38,6 +60,7 @@ class Entry:
     probe: dict
     artifacts: tuple[str, ...] = ()
     feeds: tuple[str, ...] = ()
+    fetch: dict | None = None      # how to refresh the cache, if at all
     note: str = ""
     newest_expected_year: int | None = None
     tags: tuple[str, ...] = field(default_factory=tuple)
@@ -213,6 +236,21 @@ SOURCES: tuple[Entry, ...] = (
         cadence="continuous",
         url="https://data.humdata.org/dataset/cod-ab-ken",
         probe={"kind": "hdx", "dataset": "cod-ab-ken"},
+        fetch={
+            "kind": "hdx",
+            "dataset": "cod-ab-ken",
+            "resource": "ken_admin_boundaries.geojson.zip",
+            "archive": "analysis/cache/admin/ken_admin_boundaries.geojson.zip",
+            "members": {
+                "ken_admin0.geojson": "analysis/cache/admin/ken_admin0.geojson",
+                "ken_admin1.geojson": "analysis/cache/admin/ken_admin1.geojson",
+                "ken_admin2.geojson": "analysis/cache/admin/ken_admin2.geojson",
+                "ken_adminlines.geojson":
+                    "analysis/cache/admin/ken_adminlines.geojson",
+                "ken_adminpoints.geojson":
+                    "analysis/cache/admin/ken_adminpoints.geojson",
+            },
+        },
         artifacts=(
             "analysis/cache/admin/ken_admin1.geojson",
             "analysis/cache/admin/ken_admin2.geojson",
@@ -233,6 +271,13 @@ SOURCES: tuple[Entry, ...] = (
         cadence="continuous",
         url="https://data.humdata.org/dataset/kenya-admin-level-3-wards",
         probe={"kind": "hdx", "dataset": "kenya-admin-level-3-wards"},
+        fetch={
+            "kind": "hdx",
+            "dataset": "kenya-admin-level-3-wards",
+            "resource": "Kenya_Wards.zip",
+            "archive": "analysis/cache/admin/kenya_wards.zip",
+            "extract_to": "analysis/cache/admin/wards",
+        },
         artifacts=("analysis/cache/admin/kenya_wards.zip",),
         feeds=("22_admin_boundaries.py",),
         note="Ward polygons; the finest official boundary the platform shows.",
@@ -248,7 +293,9 @@ SOURCES: tuple[Entry, ...] = (
         redistributable=True,
         cadence="continuous",
         url="https://overpass-api.de/api/interpreter",
-        probe={"kind": "status", "url": "https://overpass-api.de/api/status"},
+        probe={"kind": "status", "url": "https://overpass-api.de/api/status",
+               "mirrors": ["https://maps.mail.ru/osm/tools/overpass/api/status",
+                           "https://overpass.kumi.systems/api/status"]},
         artifacts=(),
         feeds=("overpass_fetch.py",),
         note="Live OSM query for facilities. Third-party mirror uptime varies, "

@@ -14,18 +14,40 @@ returns a dict with:
 The probe is deliberately conservative: reachability problems come back as
 status=error rather than as a false "no change". A network blip must never be
 silent.
+
+Conservative does not mean fragile, though. These are shared public APIs, and
+the difference between "upstream changed" and "upstream was busy" decides
+whether a quarterly run is trusted or thrown away. So transient failures are
+retried with backoff, and a source may name `mirrors` to fall through to --
+the same way analysis/overpass_fetch.py already cycles Overpass instances.
+Only after every target fails do we report an error, and the detail says which
+hosts were tried.
 """
 from __future__ import annotations
 
 import json
 import re
 import socket
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
 UA = "pdfm-nairobi-refresh/1.0 (thesis data integrity check)"
 TIMEOUT = 30
+
+# Transient-failure policy. A 5xx / connection failure is retried; a 4xx is a
+# real answer and is never retried. Backoff is exponential and capped so a
+# fully-down source costs seconds, not minutes. A timeout is NOT worth many
+# attempts -- see _retry_limit -- so it gets its own, smaller, budget.
+RETRIES = 3
+CONN_TRIES = 1
+BACKOFF_BASE = 2
+BACKOFF_CAP = 10
+
+# Indirection so tests can strip the sleeps without touching time.sleep.
+_sleep = time.sleep
 
 
 def _get(url: str, method: str = "GET") -> tuple[int, dict[str, str], bytes]:
@@ -45,10 +67,49 @@ def _err(detail: str) -> dict:
     return {"status": "error", "fingerprint": {}, "detail": detail, "novel": []}
 
 
+def _retry_limit(code: int, tries_5xx: int = RETRIES,
+                 tries_conn: int = CONN_TRIES) -> int:
+    """
+    How many attempts a given failure class deserves.
+
+    A 5xx comes back immediately, so retrying it is nearly free and genuinely
+    useful -- Overpass answers 502 "at capacity" for seconds at a time. A
+    timeout already cost TIMEOUT seconds, and a host that stalls once usually
+    stalls again, so we give it one try and let the MIRROR list do the work:
+    host diversity beats repetition when the symptom is an unresponsive peer.
+    Any other code (2xx, 3xx, 4xx) is a real answer and is never retried.
+    """
+    if code >= 500:
+        return tries_5xx
+    if code == 0:
+        return tries_conn
+    return 1
+
+
+def _attempt(url: str, method: str = "GET") -> tuple[tuple[int, dict, bytes], list[int]]:
+    """
+    _get() with backoff on transient failure.
+
+    Returns the final (code, headers, body) and the code seen on every attempt,
+    so callers can report exactly what was tried. Never sleeps after the last
+    attempt for a given class.
+    """
+    res = _get(url, method)
+    codes = [res[0]]
+    while True:
+        allowed = _retry_limit(res[0])
+        if len(codes) >= allowed:
+            break
+        _sleep(min(BACKOFF_BASE * (2 ** (len(codes) - 1)), BACKOFF_CAP))
+        res = _get(url, method)
+        codes.append(res[0])
+    return res, codes
+
+
 # --------------------------------------------------------------- probes ---
 
 def probe_head(url: str) -> dict:
-    code, hdr, _ = _get(url, "HEAD")
+    (code, hdr, _), _codes = _attempt(url, "HEAD")
     if code == 0:
         return _err(f"unreachable: {hdr.decode()[:120]}")
     if code >= 400:
@@ -63,19 +124,48 @@ def probe_head(url: str) -> dict:
             "novel": []}
 
 
-def probe_status(url: str) -> dict:
-    code, _, _ = _get(url, "GET")
-    if code == 0:
-        return _err("unreachable")
-    # A 5xx means the service is up but broken -- we cannot confirm anything,
-    # so it is an error, not an OK. A 4xx on a landing page is usually a bot
-    # wall and does not by itself indicate a data change.
-    if code >= 500:
-        return _err(f"server error HTTP {code}")
-    return {"status": "ok",
-            "fingerprint": {"reachable": True},
-            "detail": f"HTTP {code}",
-            "novel": []}
+def _describe(codes: list[int]) -> str:
+    """Render an attempt sequence for the report, e.g. '502 then timeout (2 tries)'."""
+    parts = ["timeout" if c == 0 else str(c) for c in codes]
+    if len(set(parts)) == 1:
+        return f"{parts[0]} x{len(parts)}"
+    return " then ".join(parts) + f" ({len(parts)} tries)"
+
+
+def probe_status(url: str, mirrors: list[str] | None = None) -> dict:
+    """
+    Reachability only. `mirrors` are tried in order after `url`.
+
+    The fingerprint stays {"reachable": True} and deliberately does NOT record
+    which host answered: an answer from a mirror instead of the primary is a
+    routing detail, not a release change, and putting the host in the
+    fingerprint would make every mirror rotation show up as drift.
+    """
+    targets = [url] + [m for m in (mirrors or []) if m and m != url]
+    tried: list[str] = []
+    for target in targets:
+        host = urllib.parse.urlparse(target).netloc or target
+        (code, _, _), codes = _attempt(target, "GET")
+        if code == 0 or code >= 500:
+            # Record the WHOLE sequence, not just the last answer: a host that
+            # failed 502 and then timed out must not be reported as merely
+            # "unreachable", and the report line is all an operator gets.
+            tried.append(f"{host} {_describe(codes)}")
+            continue
+        # A 4xx on a landing page is usually a bot wall, not a data change; a
+        # 2xx/3xx is a healthy service. Either way the source is up.
+        detail = f"HTTP {code}"
+        if len(targets) > 1:
+            detail += f" via {host}"
+        if len(codes) > 1:
+            detail += f" (after {len(codes) - 1} retry(ies))"
+        if tried:
+            detail += f"; failed: {'; '.join(tried)}"
+        return {"status": "ok",
+                "fingerprint": {"reachable": True},
+                "detail": detail,
+                "novel": []}
+    return _err("; ".join(tried) or f"no targets for {url}")
 
 
 def probe_hdx(slug: str) -> dict:
@@ -192,7 +282,7 @@ def probe_localfile(path: str) -> dict:
 
 _PROBES = {
     "head": lambda s: probe_head(s["url"]),
-    "status": lambda s: probe_status(s["url"]),
+    "status": lambda s: probe_status(s["url"], s.get("mirrors")),
     "hdx": lambda s: probe_hdx(s["dataset"]),
     "dhs": lambda s: probe_dhs(s.get("country", "KE")),
     "dirls": probe_dirls,
