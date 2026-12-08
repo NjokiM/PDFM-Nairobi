@@ -4,7 +4,7 @@ refresh/run.py -- quarterly data refresh + integrity check.
 
     python -m refresh.run                 # check: probe + reconcile (default)
     python -m refresh.run --verify        # offline: reconcile committed artifacts only
-    python -m refresh.run --refresh       # check, then re-run drifted pipeline stages
+    python -m refresh.run --refresh       # check, pull new upstream, re-run stages
     python -m refresh.run --source hdx-healthsites    # one source
     python -m refresh.run --seed-lock     # record current state as the baseline
     python -m refresh.run --update-lock   # accept current state after a deliberate refresh
@@ -28,6 +28,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import fetch as fetch_mod
 from . import probe as probe_mod
 from . import reconcile as rec_mod
 from . import report as report_mod
@@ -230,10 +231,22 @@ def main(argv: list[str] | None = None) -> int:
     payload["probe_errors"] = unreachable
     payload["actionable"] = [e.id for e in SOURCES if "actionable" in e.tags]
 
-    # -------- refresh: re-run the stages behind anything that moved ---------
+    # -------- refresh: pull the new upstream, then re-run the stages behind
+    # anything that moved. Fetching FIRST is the point: re-running a stage
+    # against a stale cache just reproduces the old numbers and calls it a
+    # successful refresh.
     refresh_results = []
+    fetch_results = []
     to_refresh = set(moved) | set(novel)
     if args.refresh and to_refresh:
+        for sid in sorted(to_refresh):
+            e = BY_ID.get(sid)
+            if e is None or not e.fetch:
+                continue
+            print(f"[fetch] {sid} ...", flush=True)
+            r = fetch_mod.fetch_entry(e, ROOT, dry=args.dry_run)
+            fetch_results.append(r)
+            print(f"  -> {r['status']}: {r['detail']}", flush=True)
         stages: list[str] = []
         for sid in sorted(to_refresh):
             for st in STAGE_BY_SOURCE.get(sid, []):
@@ -242,6 +255,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[refresh] {len(stages)} stage(s) to re-run: {stages}", flush=True)
         refresh_results = run_stages(stages, args.dry_run)
         payload["refresh"] = refresh_results
+        payload["fetch"] = fetch_results
+        # A fetch that failed means we could NOT confirm the new upstream, so
+        # the source is not verified -- it must not be allowed to read as
+        # "all clear" just because the probe itself was fine.
+        for fr in fetch_results:
+            if fr.get("status") == "error":
+                unreachable.append(fr["source_id"])
+                payload["unreachable"] = unreachable
+                payload["probe_errors"] = unreachable
 
     # ---- fold probe problems into the verdict BEFORE rendering, so the
     # markdown and the JSON can never disagree.

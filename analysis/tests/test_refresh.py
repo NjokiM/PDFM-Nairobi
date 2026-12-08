@@ -27,10 +27,17 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from refresh import fetch as fetch_mod          # noqa: E402
 from refresh import probe as probe_mod          # noqa: E402
 from refresh import reconcile as rec_mod        # noqa: E402
 from refresh import report as report_mod        # noqa: E402
 from refresh.registry import BY_ID, SOURCES     # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_backoff_sleeps(monkeypatch):
+    """The retries are real; the wall-clock cost is not. Keeps the suite fast."""
+    monkeypatch.setattr(probe_mod, "_sleep", lambda s: None)
 
 
 # ------------------------------------------------------------- registry ---
@@ -92,6 +99,245 @@ def test_status_probe_4xx_is_not_a_failure(monkeypatch):
     monkeypatch.setattr(probe_mod, "_get",
                         lambda u, m="GET": (403, {}, b""))
     assert probe_mod.probe_status("https://example.test")["status"] == "ok"
+
+
+# ------------------------------------- transient failures: retry + mirrors
+#
+# This gate BLOCKS on NEEDS REVIEW, so it fails in both directions if written
+# carelessly: an upstream that is merely busy must not stop a quarterly run,
+# and an upstream that is genuinely down must not be shrugged off. Overpass
+# does both -- it answers 502 "at capacity" for seconds at a time and hangs
+# outright at others -- which is why analysis/overpass_fetch.py already cycles
+# three instances and the probe was the last part of the pipeline still
+# pinned to one host.
+
+def test_status_probe_recovers_from_a_transient_5xx(monkeypatch):
+    calls = []
+
+    def fake(url, method="GET"):
+        calls.append(url)
+        return (502, {}, b"") if len(calls) < 3 else (200, {}, b"")
+
+    monkeypatch.setattr(probe_mod, "_get", fake)
+    r = probe_mod.probe_status("https://overpass-api.de/api/status")
+    assert r["status"] == "ok", r
+    assert len(calls) == 3, "a transient failure should be retried, not believed"
+
+
+def test_status_probe_falls_through_to_a_mirror(monkeypatch):
+    def fake(url, method="GET"):
+        return (502, {}, b"") if "a.test" in url else (200, {}, b"")
+
+    monkeypatch.setattr(probe_mod, "_get", fake)
+    r = probe_mod.probe_status("https://a.test/status", ["https://b.test/status"])
+    assert r["status"] == "ok", r
+    assert "b.test" in r["detail"] and "a.test" in r["detail"], r["detail"]
+
+
+def test_mirror_answer_does_not_change_the_fingerprint(monkeypatch):
+    """
+    The fingerprint is diffed against the lock to decide DRIFT, so it must not
+    record which host answered. If it did, every mirror rotation would be
+    reported as an upstream data change and the gate would cry wolf.
+    """
+    monkeypatch.setattr(probe_mod, "_get", lambda u, m="GET": (200, {}, b""))
+    via_primary = probe_mod.probe_status("https://a.test/status",
+                                        ["https://b.test/status"])
+
+    def flaky(url, method="GET"):
+        return (502, {}, b"") if "a.test" in url else (200, {}, b"")
+
+    monkeypatch.setattr(probe_mod, "_get", flaky)
+    via_mirror = probe_mod.probe_status("https://a.test/status",
+                                       ["https://b.test/status"])
+    assert via_primary["status"] == via_mirror["status"] == "ok"
+    assert via_primary["fingerprint"] == via_mirror["fingerprint"], \
+        "mirror rotation must not look like a release change"
+
+
+def test_status_probe_error_names_every_host_tried(monkeypatch):
+    """A real outage must be diagnosable from the report line alone."""
+    monkeypatch.setattr(probe_mod, "_get", lambda u, m="GET": (503, {}, b""))
+    r = probe_mod.probe_status("https://a.test/status", ["https://b.test/status"])
+    assert r["status"] == "error", r
+    assert "a.test" in r["detail"] and "b.test" in r["detail"], r["detail"]
+
+
+def test_a_hung_host_is_not_hammered(monkeypatch):
+    """
+    A timeout already cost TIMEOUT seconds and a stalled peer usually stalls
+    again, so repetition is the wrong lever there -- host diversity is. This
+    pins the budget so nobody "fixes" a slow gate by raising RETRIES.
+    """
+    calls = []
+
+    def fake(url, method="GET"):
+        calls.append(url)
+        return 0, {}, b"timed out"
+
+    monkeypatch.setattr(probe_mod, "_get", fake)
+    r = probe_mod.probe_status("https://a.test/status", ["https://b.test/status"])
+    assert r["status"] == "error", r
+    assert calls.count("https://a.test/status") == probe_mod.CONN_TRIES
+    assert calls.count("https://b.test/status") == probe_mod.CONN_TRIES
+
+
+def test_backoff_sleeps_between_attempts_but_not_after_the_last(monkeypatch):
+    slept = []
+    monkeypatch.setattr(probe_mod, "_sleep", slept.append)
+    monkeypatch.setattr(probe_mod, "_get", lambda u, m="GET": (502, {}, b""))
+    probe_mod.probe_status("https://a.test/status")
+    assert len(slept) == probe_mod.RETRIES - 1, slept
+    assert all(s <= probe_mod.BACKOFF_CAP for s in slept), slept
+
+
+def test_retry_policy_is_per_failure_class():
+    assert probe_mod._retry_limit(502) == probe_mod.RETRIES   # fast, transient
+    assert probe_mod._retry_limit(0) == probe_mod.CONN_TRIES  # slow, stalled
+    assert probe_mod._retry_limit(200) == 1                   # an answer
+    assert probe_mod._retry_limit(403) == 1                   # a bot wall
+
+
+def test_a_changed_failure_class_is_reported_in_full(monkeypatch):
+    """
+    A host that answers 502 and then times out is NOT the same story as one
+    that merely times out, and the report line is the only diagnostic an
+    operator gets -- so the whole sequence has to survive into the detail.
+    """
+    codes = iter([502, 0])
+
+    def fake(url, method="GET"):
+        return next(codes), {}, b""
+
+    monkeypatch.setattr(probe_mod, "_get", fake)
+    r = probe_mod.probe_status("https://a.test/status")
+    assert r["status"] == "error", r
+    assert "502" in r["detail"] and "timeout" in r["detail"], r["detail"]
+    assert "a.test" in r["detail"], r["detail"]
+
+
+def test_overpass_probe_is_not_pinned_to_one_host():
+    """The fetch path cycles three instances; the probe must not be the lone
+    single-host dependency left in the pipeline."""
+    from urllib.parse import urlparse
+
+    spec = BY_ID["osm-overpass"].probe
+    assert spec["kind"] == "status"
+    hosts = {urlparse(spec["url"]).netloc}
+    for m in spec.get("mirrors", []):
+        assert urlparse(m).netloc, f"mirror is not a URL: {m}"
+        hosts.add(urlparse(m).netloc)
+    assert len(hosts) >= 2, "osm-overpass probe still depends on one host"
+
+
+# ------------------------------------------------------------------ fetch ---
+#
+# The fetcher is the only thing in the refresh layer that WRITES upstream
+# data, so its guard rails are the tests that matter most: a fetch must never
+# be able to damage a published artifact, and a bad download must never be
+# able to replace a good cache file.
+
+def test_fetch_refuses_to_write_outside_the_cache(tmp_path):
+    """
+    Derived outputs (analysis/out, webapp/data) are published results. The
+    fetcher writes the cache; the analysis stages write the outputs. If the
+    fetcher could write anywhere, a half-downloaded file could silently
+    become a published number.
+    """
+    for bad in ("analysis/out/nairobi_admin.geojson",
+                "webapp/data/nairobi_admin.json",
+                "refresh/lockfile.json",
+                "../escape.txt"):
+        with pytest.raises(ValueError):
+            fetch_mod._cache_target(tmp_path, bad)
+
+
+def test_fetch_allows_the_cache(tmp_path):
+    for good in ("analysis/cache/admin/ken_admin1.geojson",
+                 "analysis/cache/admin/kenya_wards.zip"):
+        assert fetch_mod._cache_target(tmp_path, good) is not None
+
+
+def test_fetch_rejects_a_truncated_download(tmp_path, monkeypatch):
+    """A short download must fail loudly instead of replacing a good file."""
+    dest = tmp_path / "analysis/cache/admin/x.zip"
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(b"GOOD ARCHIVE")
+
+    chunks = [b"TRUNC"]
+
+    class R:
+        def read(self, n=-1):
+            return chunks.pop(0) if chunks else b""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(fetch_mod.urllib.request, "urlopen",
+                        lambda req, timeout=None: R())
+    monkeypatch.setattr(fetch_mod.time, "sleep", lambda s: None)
+    with pytest.raises(IOError):
+        fetch_mod._download("https://x.test/a.zip", dest, expected_size=999)
+    assert dest.read_bytes() == b"GOOD ARCHIVE", \
+        "a bad download replaced a good file"
+
+
+def test_fetch_verifies_the_advertised_size(tmp_path, monkeypatch):
+    """HDX advertises a size; if the bytes disagree, we do not trust the file."""
+    dest = tmp_path / "analysis/cache/admin/x.zip"
+    dest.parent.mkdir(parents=True)
+
+    class R:
+        def read(self, n=-1):
+            return b""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(fetch_mod.urllib.request, "urlopen",
+                        lambda req, timeout=None: R())
+    with pytest.raises(IOError):
+        fetch_mod._download("https://x.test/a.zip", dest, expected_size=1234)
+    assert not dest.exists(), "a mismatched download was left in place"
+
+
+def test_fetch_reports_an_unknown_resource_without_raising(monkeypatch):
+    """A renamed upstream resource is a fact to report, not a crash."""
+    monkeypatch.setattr(fetch_mod, "_package", lambda d: {
+        "resources": [{"name": "other.zip", "url": "https://x.test/o.zip",
+                       "size": 1, "created": "2026-01-01T00:00:00"}]})
+
+    def no_network(*a, **k):
+        raise AssertionError("fetch reached the download step on a bad spec")
+
+    monkeypatch.setattr(fetch_mod, "_download", no_network)
+    r = fetch_mod.fetch_entry(BY_ID["hdx-cod-ab"], root=ROOT)
+    assert r["status"] == "error", r
+    assert "ken_admin_boundaries" in r["detail"], r["detail"]
+
+
+def test_fetch_leaves_non_fetchable_sources_alone():
+    r = fetch_mod.fetch_entry(BY_ID["dhs-api"], root=ROOT)
+    assert r["status"] == "skipped" and r["bytes"] == 0
+
+
+def test_every_fetch_target_is_inside_the_cache():
+    """Registry-level: no fetch spec may aim outside the cache."""
+    for e in SOURCES:
+        if not e.fetch:
+            continue
+        spec = e.fetch
+        paths = [spec.get("archive", "")] + list(spec.get("members", {}).values())
+        if spec.get("extract_to"):
+            paths.append(spec["extract_to"])
+        for p in paths:
+            assert p.startswith("analysis/cache/"), f"{e.id} would write {p}"
 
 
 def test_dirls_probe_detects_new_year(monkeypatch):
