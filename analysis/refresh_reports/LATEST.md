@@ -1,6 +1,6 @@
 # Data refresh report
 
-**Generated:** 2026-12-08T05:48:57+00:00  
+**Generated:** 2026-12-08T14:22:26+00:00  
 **Previous run:** 2026-12-08T05:47:32+00:00  
 **Verdict:** **ALL CLEAR**
 
@@ -41,7 +41,7 @@ Known upstream data that the pipeline does not yet use. These do not change on t
 | HDX HOTOSM Kenya health facilities | ODbL | continuous | OK | modified 2026-12-03, 8 resources, lic=hdx-odc-odbl |
 | HDX COD-AB Kenya admin boundaries | CC BY-IGO | continuous | OK | modified 2026-12-08, 4 resources, lic=cc-by-igo |
 | HDX Kenya admin level 3 (wards) | CC BY | continuous | OK | modified 2025-02-25, 1 resources, lic=cc-by |
-| OpenStreetMap Overpass API | ODbL | continuous | OK | HTTP 200 via maps.mail.ru (after 1 retry(ies)); failed: overpass-api.de 502 then 502 then timeout (3 tries) |
+| OpenStreetMap Overpass API | ODbL | continuous | OK | HTTP 200 via maps.mail.ru; failed: overpass-api.de 502 then 502 then timeout (3 tries) |
 | Google Trends (PDFM search signals) | Google Terms - no redistribution of raw series | continuous | OK | HTTP 200 |
 | TimesFM model weights | Apache-2.0 | model | OK | HTTP 200 |
 

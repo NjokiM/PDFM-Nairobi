@@ -1,0 +1,338 @@
+{
+  "generated_at": "2026-12-08T14:22:26+00:00",
+  "previous_run": "2026-12-08T05:47:32+00:00",
+  "verdict": "ok",
+  "counts": {
+    "ok": 11,
+    "drift": 0,
+    "skip": 0,
+    "break": 0
+  },
+  "critical_breaks": [],
+  "new_data": [],
+  "unreachable": [],
+  "sources": [
+    {
+      "status": "ok",
+      "fingerprint": {
+        "total_pages": {
+          "indicators": 4153,
+          "data": 21528
+        }
+      },
+      "detail": "indicator pages=4153, data pages=21528",
+      "novel": [],
+      "source_id": "dhs-api",
+      "probed_at": "2026-12-08T14:21:25+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "sha256": "7a1478cc9b11ec1895e62e3a4724714ded78932e1531002c891c3c64879aee81",
+        "size": 5413565
+      },
+      "detail": "5,413,565 bytes, sha256 7a1478cc9b11",
+      "novel": [],
+      "source_id": "dhs-gps-clusters",
+      "probed_at": "2026-12-08T14:21:25+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "sha256": "47b7ace10bc932d9591ea45c353522c621ff88e762e6a62d267873b00b45eee6",
+        "size": 20459167
+      },
+      "detail": "20,459,167 bytes, sha256 47b7ace10bc9",
+      "novel": [],
+      "source_id": "kdhs-2022-report",
+      "probed_at": "2026-12-08T14:21:25+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "files": [
+          "ken_ppp_2020_1km_Aggregated_UNadj.tif"
+        ],
+        "file_count": 1
+      },
+      "detail": "1 file(s); e.g. ken_ppp_2020_1km_Aggregated_UNadj.tif",
+      "novel": [],
+      "source_id": "worldpop-2000-2020",
+      "probed_at": "2026-12-08T14:21:26+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "files": [
+          "ken_ppp_2021_1km_UNadj.tif"
+        ],
+        "file_count": 1,
+        "year_dirs_present": [
+          2021,
+          2022
+        ]
+      },
+      "detail": "1 file(s); e.g. ken_ppp_2021_1km_UNadj.tif",
+      "novel": [],
+      "source_id": "worldpop-2021plus",
+      "probed_at": "2026-12-08T14:21:30+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "metadata_modified": "2026-09-29T16:11:30.307955",
+        "licence_id": "ODbL",
+        "resources": {
+          "kenya-healthsites-csv|CSV": {
+            "created": "2026-09-29T16:07:10.969732",
+            "last_modified": "2026-09-29T16:07:10.477615",
+            "size": 513066
+          },
+          "kenya-healthsites-geojson|GeoJSON": {
+            "created": "2026-09-29T16:07:10.969736",
+            "last_modified": "2026-09-29T16:07:10.478437",
+            "size": 2532086
+          },
+          "kenya-healthsites-csv-with-hxl-tags|CSV": {
+            "created": "2026-09-29T16:07:10.969738",
+            "last_modified": "2026-09-29T16:07:10.479055",
+            "size": 514509
+          },
+          "kenya-healthsites-shp|SHP": {
+            "created": "2026-09-29T16:07:10.969741",
+            "last_modified": "2026-09-29T16:07:10.479654",
+            "size": 192267
+          },
+          "kenya-healthsites-hxl-geojson|GeoJSON": {
+            "created": "2026-09-29T16:07:10.969743",
+            "last_modified": "2026-09-29T16:07:10.480212",
+            "size": 2910746
+          }
+        }
+      },
+      "detail": "modified 2026-09-29, 5 resources, lic=ODbL",
+      "novel": [],
+      "source_id": "hdx-healthsites",
+      "probed_at": "2026-12-08T14:21:31+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "metadata_modified": "2026-12-03T09:38:31.279051",
+        "licence_id": "hdx-odc-odbl",
+        "resources": {
+          "Health Facilities, Data Quality Report|HTML": {
+            "created": "2026-10-13T09:29:58.366000",
+            "last_modified": "2026-12-02T09:58:51.050514",
+            "size": 37284
+          },
+          "Health Facilities (OSM), GeoPackage|Geopackage": {
+            "created": "2026-09-06T17:46:14.520705",
+            "last_modified": "2026-12-02T09:58:45.798849",
+            "size": 333738
+          },
+          "Health Facilities (OSM), Shapefile|SHP": {
+            "created": "2026-09-06T17:46:14.520709",
+            "last_modified": "2026-12-02T09:58:45.798923",
+            "size": 305585
+          },
+          "Health Facilities (OSM), GeoJSON|GeoJSON": {
+            "created": "2026-09-06T17:46:14.520714",
+            "last_modified": "2026-12-02T09:58:46",
+            "size": 234089
+          },
+          "Health Facilities (OSM), KML|KML": {
+            "created": "2026-09-06T17:46:14.520711",
+            "last_modified": "2026-12-02T09:58:46",
+            "size": 257466
+          },
+          "Health Facilities (OSM), GeoParquet|GeoParquet": {
+            "created": "2026-10-05T05:08:57.892871",
+            "last_modified": "2026-12-02T09:58:45.798877",
+            "size": 347380
+          },
+          "Health Facilities (OSM), Vector Tiles (PMTiles)|PMTiles": {
+            "created": "2026-10-05T05:08:57.892875",
+            "last_modified": "2026-12-02T09:58:46",
+            "size": 1400116
+          },
+          "Health Facilities (OSM), STAC Collection|JSON": {
+            "created": "2026-06-19T11:06:01.410406",
+            "last_modified": "2026-12-02T09:58:46",
+            "size": 6323
+          }
+        }
+      },
+      "detail": "modified 2026-12-03, 8 resources, lic=hdx-odc-odbl",
+      "novel": [],
+      "source_id": "hdx-hotosm-health",
+      "probed_at": "2026-12-08T14:21:32+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "metadata_modified": "2026-12-08T01:43:32.680709",
+        "licence_id": "cc-by-igo",
+        "resources": {
+          "ken_admin_boundaries.gdb.zip|Geodatabase": {
+            "created": "2025-12-18T17:02:09.814395",
+            "last_modified": "2026-12-08T01:43:14.561109",
+            "size": 3116544
+          },
+          "ken_admin_boundaries.shp.zip|SHP": {
+            "created": "2026-12-08T01:43:20.569815",
+            "last_modified": "2026-12-08T01:43:18.709686",
+            "size": 5891337
+          },
+          "ken_admin_boundaries.geojson.zip|GeoJSON": {
+            "created": "2026-12-08T01:43:24.061237",
+            "last_modified": "2026-12-08T01:43:23.922951",
+            "size": 6062437
+          },
+          "ken_admin_boundaries.xlsx|XLSX": {
+            "created": "2026-12-08T01:43:25.923021",
+            "last_modified": "2026-12-08T01:43:25.779376",
+            "size": 53813
+          }
+        }
+      },
+      "detail": "modified 2026-12-08, 4 resources, lic=cc-by-igo",
+      "novel": [],
+      "source_id": "hdx-cod-ab",
+      "probed_at": "2026-12-08T14:21:33+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "metadata_modified": "2025-02-25T20:24:10.617538",
+        "licence_id": "cc-by",
+        "resources": {
+          "Kenya_Wards.zip|SHP": {
+            "created": "2017-03-01T14:27:17.336010",
+            "last_modified": "2017-03-01T14:28:05.319485",
+            "size": 17402535
+          }
+        }
+      },
+      "detail": "modified 2025-02-25, 1 resources, lic=cc-by",
+      "novel": [],
+      "source_id": "hdx-wards",
+      "probed_at": "2026-12-08T14:21:34+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "reachable": true
+      },
+      "detail": "HTTP 200 via maps.mail.ru; failed: overpass-api.de 502 then 502 then timeout (3 tries)",
+      "novel": [],
+      "source_id": "osm-overpass",
+      "probed_at": "2026-12-08T14:22:24+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "reachable": true
+      },
+      "detail": "HTTP 200",
+      "novel": [],
+      "source_id": "google-trends",
+      "probed_at": "2026-12-08T14:22:26+00:00",
+      "changed": false
+    },
+    {
+      "status": "ok",
+      "fingerprint": {
+        "reachable": true
+      },
+      "detail": "HTTP 200",
+      "novel": [],
+      "source_id": "timesfm-weights",
+      "probed_at": "2026-12-08T14:22:26+00:00",
+      "changed": false
+    }
+  ],
+  "checks": [
+    {
+      "name": "rate_stability",
+      "status": "ok",
+      "detail": "effective rates constant across years and within bounds (diagnosis/men 0.0472; diagnosis/women 0.0322; ipv_linked/women 0.1728)",
+      "critical": false
+    },
+    {
+      "name": "male_ipv_not_invented",
+      "status": "ok",
+      "detail": "ipv_linked surface correctly emits null for men (unmeasured, not zero)",
+      "critical": false
+    },
+    {
+      "name": "treated_le_burden",
+      "status": "ok",
+      "detail": "treated never exceeds burden in any year/sex",
+      "critical": false
+    },
+    {
+      "name": "burden_total",
+      "status": "ok",
+      "detail": "burden_total equals the sum of non-null sex components",
+      "critical": false
+    },
+    {
+      "name": "cell_sums",
+      "status": "ok",
+      "detail": "20 (year, surface) groups reconcile: cell sums equal the summary totals",
+      "critical": false
+    },
+    {
+      "name": "population_vs_lock",
+      "status": "ok",
+      "detail": "2021/2030 populations within tolerance of the lockfile",
+      "critical": false
+    },
+    {
+      "name": "kdhs_parse_vs_published",
+      "status": "ok",
+      "detail": "parsed weighted totals match published; 47 counties",
+      "critical": false
+    },
+    {
+      "name": "nairobi_rates_agree",
+      "status": "ok",
+      "detail": "Nairobi rates consistent (women 3.0%, men 4.4%)",
+      "critical": false
+    },
+    {
+      "name": "mh_facility_count",
+      "status": "ok",
+      "detail": "5 defensible MH facilities (unchanged)",
+      "critical": false
+    },
+    {
+      "name": "admin_boundaries",
+      "status": "ok",
+      "detail": "admin boundary report PASS",
+      "critical": false
+    },
+    {
+      "name": "cache_freshness",
+      "status": "ok",
+      "detail": "4 cached file(s) at or newer than the upstream release date",
+      "critical": false
+    }
+  ],
+  "drifted": [],
+  "probe_errors": [],
+  "actionable": [
+    "worldpop-2021plus"
+  ]
+}
